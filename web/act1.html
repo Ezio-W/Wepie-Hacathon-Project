@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d141e">
+<title>不可替代性测试 — 第一幕</title>
+<link rel="stylesheet" href="style.css">
+<script src="art.js" defer></script>
+<script src="game.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<header class="mast">
+  <div class="identity"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M4 4h9v3H7v6H4zm15 0h9v9h-3V7h-6zM4 19h3v6h6v3H4zm21 0h3v9h-9v-3h6zM14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/></svg><div><strong>人类连续性研究所</strong><small>HUMAN CONTINUITY INSTITUTE</small></div></div>
+  <div class="mast-end"><span id="connection"><i></i> 评估终端在线</span><button class="utility" id="file-button" hidden>返回病历</button></div>
+</header>
+<main id="game" class="game" data-screen="file">
+  <section class="panel" aria-labelledby="title">
+    <div class="panel-inner" id="content"></div>
+    <div class="actions" id="actions"></div>
+  </section>
+  <figure class="monitor" aria-labelledby="scene-caption">
+    <div class="monitor-bar"><span><b></b> <span id="feed-name">观察室 04</span></span><span id="feed-id">CAM / 04</span></div>
+    <div class="view"><canvas id="scene" width="240" height="176" role="img" aria-label="窗边安静的观察室"></canvas><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="channel" id="channel">待接诊</div></div>
+    <figcaption id="scene-caption"><span id="feed-caption">灯开着。另一张椅子还空着。</span><span class="marks" aria-hidden="true"></span></figcaption>
+  </figure>
+</main>
+<footer class="footer"><span>IRREPLACEABLE <i></i> ACT I</span><span id="footer-note">单人评估 · 病历 0471</span></footer>
+</div>
+</body>
+</html>

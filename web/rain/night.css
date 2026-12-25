@@ -1,0 +1,64 @@
+:root{background:#100f1a;color:#fff2d9;font:16px/1.7 "PingFang SC","Microsoft YaHei",sans-serif;--glass:#1b1423eb;--edge:#edbc8766}
+body,h2,p{margin:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{display:grid;place-items:center;height:100dvh;overflow:hidden}
+#night{position:relative;isolation:isolate;overflow:hidden;width:min(100vw,206dvh);height:min(100dvh,67vw);user-select:none;-webkit-user-select:none;background:#141121}
+canvas{width:100%;height:100%;position:absolute;inset:0;image-rendering:pixelated;touch-action:none;outline:0;cursor:crosshair}
+#night:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(#090e214a,transparent 14% 85%,#110c2055)}
+#clock,#tools{position:absolute;z-index:2;top:max(16px,env(safe-area-inset-top));display:flex;align-items:center;min-height:42px;gap:4px;filter:drop-shadow(0 2px 3px #150d22)}
+#clock{left:max(3vw,20px);font-size:14px;letter-spacing:.12em;gap:12px;pointer-events:none}
+#clock span{font:15px/1 Menlo,monospace;letter-spacing:.04em}
+#tools{right:max(2.2vw,16px)}
+button,input{background:var(--glass);border:1px solid var(--edge);color:inherit;font:inherit;letter-spacing:.035em;padding:8px 18px;min-height:44px;cursor:pointer;touch-action:manipulation;border-radius:3px}
+button:hover{background:#ffebc9;color:#392233}
+button:focus-visible,input:focus-visible{outline:2px solid #ffc777;outline-offset:2px}
+#tools button{display:grid;place-items:center;background:none;border:0;color:inherit;padding:0;width:44px}
+#tools button:hover{color:#ffc878}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#silent,.off #waves{display:none}
+.off #silent{display:block}
+#voice,#hint,#hover,#answers,#naming{position:absolute;z-index:3;font-size:clamp(15px,1.24vw,20px)}
+#voice,#hover,#hint{pointer-events:none}
+#voice,#hover{background:var(--glass);border:1px solid var(--edge);box-shadow:0 5px 13px #1b0c2629;line-height:1.7;padding:9px 16px;max-width:min(19em,86vw);width:max-content;white-space:pre-line;transform:translate(-50%,-100%);border-radius:5px}
+#voice:after{content:"";position:absolute;left:var(--tip,50%);bottom:-7px;border-top:7px solid #201729;border-right:7px solid transparent;border-left:7px solid transparent;transform:translateX(-50%)}
+#voice.me{background:#202440f2;border-color:#a8b9f585;color:#eaf3ff}
+#voice.me:after{border-top-color:#202440}
+#hover{font-size:14px;padding:4px 11px;color:#ffdaa9}
+#hint,#answers,#naming{bottom:max(4%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:94%;width:max-content;text-align:center}
+#hint{font-size:14px;background:#130e20bd;padding:6px 16px;letter-spacing:.06em}
+#answers{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;z-index:4}
+#answers button{box-shadow:0 4px 12px #160e1d44}
+#naming,dialog{background:#1e1827fa;padding:22px;border:1px solid var(--edge)}
+#naming label{display:block;text-align:left;margin-bottom:10px}
+input{width:10em;background:#332639;cursor:text;user-select:text}
+#dark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0b16;z-index:8;gap:35px}
+#dark p{font:22px/2 "Songti SC",serif;white-space:pre-line;letter-spacing:.09em}
+#dark button{background:none;border:0;border-bottom:1px solid #886d66;color:#f1cfac}
+dialog{color:inherit;width:min(92vw,390px);padding:30px}
+dialog p{margin:15px 0;font-size:15px}
+dialog button{margin-right:8px}
+dialog::backdrop{background:#090818ae}
+@media (max-aspect-ratio: 1/1){
+ #night{height:100dvh}
+ #answers{gap:6px;bottom:max(22px,env(safe-area-inset-bottom))}
+ #answers button,#naming button{padding:6px 10px}
+ #naming{width:94%;padding:14px}
+ input{width:100%;margin-bottom:10px;font-size:16px}
+ #hint{font-size:13px}
+}
+@media (max-height:500px){
+ #clock,#tools{top:4px}
+ #voice{font-size:14px;padding:5px 10px}
+ #answers{gap:5px;bottom:8px}
+ #answers button{padding:5px 9px;font-size:14px;min-height:37px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #dark{animation:fade 2s ease-out both}
+ #nightline,#again{animation:fade 1s ease-out both}
+ @keyframes fade{from{opacity:0}to{opacity:1}}
+}
+#night:has(#answers:not([hidden])) #hint{bottom:13%;font-size:13px}
+#night:has(#naming:not([hidden])) #hint{display:none}
+@media(max-height:500px){#night:has(#answers:not([hidden])) #hint{bottom:18%}}
+dialog a{color:#ffcb8b;text-underline-offset:4px}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c131e">
+<title>不可替代性测试 · IRREPLACEABLE</title>
+<link rel="stylesheet" href="try.css">
+</head>
+<body>
+<!-- THESIS: A knock, not a menu, connects the two sides of the door.
+OWN-WORLD: The same pixel observation room, cool blue records and amber recollections.
+STORY: Adjust the reconstruction, then occupy her seat.
+FIRST VIEWPORT: At left the title and start; across the night skyline two empty chairs.
+FORM: Short playable extension of the existing cover and observation room.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
+<main id="game">
+  <div id="view"><div id="frame">
+    <canvas id="art" width="360" height="202" role="img"></canvas>
+    <div id="spots"></div>
+  </div></div>
+  <header>
+    <span id="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6M7 12h10m-5-5v10" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="place">人类连续性研究所</span></span>
+    <nav><button id="audio" aria-label="声音" aria-pressed="true"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="wave" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="pause" aria-label="暂停"><svg width="20" height="20" viewBox="0 0 20 20"><path stroke="currentColor" stroke-width="3" d="M6 3v14M14 3v14"/></svg></button></nav>
+  </header>
+  <section id="scene" tabindex="-1"></section>
+  <div id="caption" role="status"></div>
+</main>
+<dialog id="menu"><h2>会面暂停</h2><button id="resume">继续</button><button id="reset">从头开始</button></dialog>
+<script src="try-art.js"></script>
+<script src="try.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12121e">
+<title>星期五，雨 · 不可替代性测试</title>
+<link rel="stylesheet" href="rain/night.css">
+</head>
+<body>
+<main id="night">
+  <canvas width="640" height="360" tabindex="0" aria-label="雨夜的家。点击地面移动，点击人物或物品互动，也可以用方向键走动，按 E 互动。"></canvas>
+  <div id="clock"><svg viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12 1 4.1 4.1 0 1 1 0 8M9 13l-2 5m7-5-3 8m7-4-1 3"/></svg>周五<span>22:47</span></div>
+  <div id="tools">
+    <button id="sound" aria-label="静音" title="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="pause" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
+  </div>
+  <div id="voice" role="status" hidden></div>
+  <div id="hover" hidden></div>
+  <div id="hint">点击地面走动，点击她或屋里的东西试试。</div>
+  <div id="answers" hidden></div>
+  <form id="naming" hidden>
+    <label for="nickname">你想叫它什么？</label>
+    <input id="nickname" maxlength="10" placeholder="星期五" autocomplete="off">
+    <button>就叫这个</button><button type="button" id="later">先想想</button>
+  </form>
+  <section id="dark" hidden>
+    <p id="nightline"></p>
+    <button id="again" hidden>再过一次这个晚上</button>
+  </section>
+</main>
+<dialog id="rest">
+  <h2>雨还在下。</h2>
+  <p>点地面走动，点家具、林夏或小猫互动。也可以用方向键或 WASD 走动，按 E 探索身边的东西。</p>
+  <p>在窄屏上，可左右拖动画面看房间另一边。</p>
+  <p><a href="rain/lpc-credits.txt" target="_blank" rel="noopener">角色美术与授权 · Universal LPC</a></p>
+  <button id="resume">继续</button><button id="restart">重新开始</button>
+</dialog>
+<script src="rain/sound.js"></script>
+<script src="rain/night.js"></script>
+</body>
+</html>
