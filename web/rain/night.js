@@ -2,50 +2,146 @@
 const $=id=>document.getElementById(id);
 const canvas=document.querySelector('canvas'),g=canvas.getContext('2d',{alpha:false});
 const clamp=(n,min,max)=>Math.min(max,Math.max(n,min));
+function easeInOut(f){
+  const u=clamp(f,0,1);
+  return u*u*(3-2*u);
+}
 const {round,abs,sin}=Math;
 const decreased=matchMedia('(prefers-reduced-motion: reduce)');
 const art={},cam={x:320,y:180,w:640,h:360,zoom:1,manual:0},keys=new Set();
 const pause=$('rest'),voice=$('voice'),answers=$('answers'),hint=$('hint'),hover=$('hover');
 const nearby=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const box={x:394,y:266};
-let now=0,game,you,lin,cat,actors,events=[],speaker,expires=0,showHintUntil=0;
+let now=0,game,home,clinic,life,you,lin,cat,actors,events=[],speaker,expires=0,showHintUntil=0;
+let lineAdvance=null,lineSince=0,lineWait=null,seekingLine=false;
+const clickAdvanceDelay=.25;
 let pointer=null,mouse=null,muted=false,last=0,acc=0;
 const talk=()=>!answers.hidden||!$('naming').hidden;
-const paused=()=>pause.open||document.hidden;
-function later(delay,fn){events.push({time:now+delay,fn})}
+const reading=()=>$('records').open||$('review').open||$('historyFile').open;
+const paused=()=>session.title||menuOpen()||$('file').open||reading()||document.hidden;
+const nightLabels=['pauseTitle','controls','clock'].map(id=>$(id).innerHTML);
+const roomLabel=canvas.getAttribute('aria-label');
+function later(delay,fn){
+  const event={time:now+delay,fn};
+  events.push(event);return event;
+}
+function setLineAdvance(fn=null){
+  lineAdvance=fn;lineWait=null;
+}
+// Some lines share their duration with movement, cuts or sound cues. Move
+// the story clock to the next beat instead of just hiding their speech bubble.
+function waitForLine(pending){
+  lineWait=pending;lineSince=now;
+}
+function timedLine(delay,fn){
+  const event=later(delay,fn);
+  waitForLine(()=>events.includes(event));
+}
+function seekLine(pending){
+  // The elapsed frames are already part of the journal. Replaying a second
+  // skip action would jump twice. Bound this to one short dialogue beat.
+  const limit=session.frame+Math.ceil(10/stepSeconds);
+  runLog.note('操作',reading()?'推进记录':'推进定时对白');
+  seekingLine=true;
+  try{
+    while(pending()&&session.frame<limit)advance();
+  }finally{seekingLine=false}
+  if(reading())recordClock?.(0);
+  else renderWorld(stepSeconds);
+  autoSave();
+}
+function afterLine(delay,fn){
+  const event=later(delay,fn);
+  setLineAdvance(()=>{
+    const i=events.indexOf(event);
+    if(i<0)return;
+    events.splice(i,1);fn();
+  });
+}
+function canSkipLine(){
+  if(lineWait?.())return true;
+  return !voice.hidden&&expires>now&&(!talk()||game.toy)&&(lineAdvance!==null||Number.isFinite(expires));
+}
+function skipLine(){
+  if(!canSkipLine())return;
+  // A legacy skipLine action dismissed only the bubble. Keep that behaviour
+  // when rebuilding saves made before the timed beats were skippable.
+  if(!session.restoring&&lineWait?.()){
+    const pending=lineWait;
+    seekLine(()=>lineWait===pending&&pending());
+    return;
+  }
+  logAction('skipLine');
+  const next=lineAdvance;
+  voice.hidden=true;setLineAdvance();
+  next?.();
+}
 function actor(x,y,dir){return {x,y,dir,heading:dir<0?1:3,move:null,pose:0,walk:0,grin:0}}
-function init(){
+function resetWorld(){
+  acc=0;recordClock=null;shotBlend=null;
+  for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  $('review').classList.remove('folding');$('pastBody').className='';
+  $('chapter').hidden=true;
   now=0;events=[];keys.clear();hide();pointer=null;mouse=null;
+  clinic?.dispose();clinic=null;
+  $('statement').value='';$('verbatim').textContent='';
+  $('night').classList.remove('dawn');
+  $('roomTip').hidden=true;
+  ['pauseTitle','controls','clock'].forEach((id,i)=>$(id).innerHTML=nightLabels[i]);
+  canvas.setAttribute('aria-label',roomLabel);
   game={intro:true,visits:{},name:'',bed:'',sleeping:false,sniff:false,light:true,fridge:false,
-    record:false,dinner:'',handle:null,toy:null,idleAt:9,nextTrain:4,train:-10,ending:false,
+    record:false,dinner:'',handle:null,toy:null,nextTrain:4,train:-10,ending:false,
     touched:false,ready:false,goal:0,lastAction:0,fidget:0};
-  const narrow=innerWidth/innerHeight<1;
+  const narrow=session.narrow;
   you=actor(narrow?224:105,269,1);lin=actor(340,275,-1);lin.pose=3;
   cat=actor(narrow?269:180,267,1);
+  life=linEvening();
   actors=[you,lin,cat];cam.x=narrow?285:320;cam.zoom=1;cam.manual=0;
-  $('dark').hidden=true;$('again').hidden=true;$('nightline').textContent='';
+  $('dark').hidden=true;$('nightline').textContent='';
   $('clock').hidden=$('tools').hidden=false;
   $('nickname').value='';roomTone.music(false);
-  announce(narrow?'点地面走动，点人或物互动。左右滑动看房间。':'点击地面走动，点击她或屋里的东西试试。',7);
-  say(lin,'门，快关门。\n别让它溜了。',3.9);
+  home=walkHome();
+}
+function enterRoom(knockGap,readSign){
+  home=null;now=0;keys.clear();hide();pointer=null;mouse=null;
+  game.knockGap=knockGap;game.readSign=readSign;
+  const narrow=session.narrow;
+  cam.x=narrow?285:320;cam.y=180;cam.manual=0;
+  roomTone.place('room');roomTone.play('door');
+  chapter(roomText.place,'22:47');
+  $('controls').textContent=roomText.controls;
+  $('roomTip').hidden=false;
+  canvas.setAttribute('aria-label',roomText.room+$('controls').textContent);
+  $('clock').querySelector('span').textContent='22:47';
+  announce(narrow?roomText.mobile:roomText.explore,7);
+  say(lin,roomText.closeDoor,3.9);
   later(.45,()=>{if(game.intro)walk(cat,287,258,null,115)});
-  later(4.1,()=>{if(game.intro)say(lin,'我先声明啊。\n是它自己跟着我上楼的。',5)});
+  afterLine(4.1,()=>{if(game.intro)say(lin,roomText.followed,5)});
   later(9.4,()=>{if(game.intro){game.intro=false;meow()}});
 }
 function announce(text,duration=3.6){
   hint.textContent=text;hint.hidden=!text||talk();showHintUntil=now+duration;
 }
-function hide(){
-  voice.hidden=true;answers.hidden=true;answers.replaceChildren();$('naming').hidden=true;
-  hint.hidden=true;hover.hidden=true;speaker=null;
+function hide({keepLine=false}={}){
+  answers.hidden=true;answers.replaceChildren();$('naming').hidden=true;
+  delete answers.dataset.prompt;
+  hint.hidden=true;hover.hidden=true;
+  if(!keepLine){voice.hidden=true;speaker=null;setLineAdvance()}
+  else if(expires===Infinity)expires=now+4.3;
 }
 function say(who,text,seconds=4.3){
-  speaker=who;expires=now+seconds;voice.textContent=text;
+  runLog.note('对白',text.replaceAll('\n',' '));
+  speaker=who;lineSince=now;expires=now+seconds;voice.textContent=text;
   voice.hidden=false;voice.className=who===you?'me':'';
+  setLineAdvance();
 }
 function choose(who,text,options){
   hide();say(who,text,Infinity);
+  showAnswers(options);
+}
+function showAnswers(options){
   answers.hidden=false;
+  setLineAdvance();
   for(const [label,fn] of options){
     const b=document.createElement('button');b.textContent=label;
     b.onclick=()=>{
@@ -57,17 +153,44 @@ function choose(who,text,options){
 }
 function meow(){
   roomTone.play('cat');cat.grin=now+.7;
-  if(!talk()&&voice.hidden)say(cat,'喵。',1.4);
+  if(!talk()&&voice.hidden)say(cat,roomText.meow,1.4);
 }
 function smile(text){lin.grin=now+1.8;say(lin,text)}
+// The chair and floor have different knee heights. Play the same four
+// weight-shift frames backwards when getting up, before the first stride.
+function posture(a,pose){
+  const rising=a.pose>=3&&pose<3;
+  if(rising||(a.pose<3&&pose>=3)){
+    a.bend={at:now,rising,chair:(rising?a.pose:pose)===7,dir:a.dir};
+  }
+  a.pose=pose;
+}
 function walk(a,x,y,then,speed=97){
   a.move={x,y,then,speed};
-  if(a!==cat)a.pose=0;
+  if(a!==cat){
+    posture(a,0);
+    // Take the pause out of the walk itself: arrival cues and old journals
+    // still land on the same frame, even on a short walk away from a seat.
+    if(a.bend?.rising&&now===a.bend.at){
+      const duration=nearby(a,a.move)/speed;
+      const hold=Math.min(.32,duration*.48);
+      if(hold>0){
+        a.bend.duration=hold;
+        a.move.hold=hold;
+        a.move.speed*=duration/(duration-hold);
+      }
+    }
+  }
   orient(a,x-a.x,y-a.y);
 }
 function updateActor(a,dt){
   if(!a.move)return;
   const m=a.move,dx=m.x-a.x,dy=m.y-a.y,d=Math.hypot(dx,dy);
+  if(m.hold>0){
+    const pause=Math.min(dt,m.hold);
+    dt-=pause;m.hold-=pause;
+    if(dt<=0)return;
+  }
   if(d<=dt*m.speed){
     a.x=m.x;a.y=m.y;a.move=null;
     if(m.then)m.then();
@@ -78,7 +201,7 @@ function updateActor(a,dt){
   if(a===cat)a.walk+=step/9;
   else stride(a,step);
 }
-// LPC direction order: north, west, south, east. Keep a horizontal sign for props.
+// Direction order: north, west, south, east. Keep a horizontal sign for props.
 function orient(a,dx,dy){
   if(dx)a.dir=dx<0?-1:1;
   a.heading=abs(dy)>abs(dx)?(dy<0?0:2):(a.dir<0?1:3);
@@ -90,112 +213,76 @@ function stride(a,pixels){
   if(Math.floor(a.walk/4)!==lastStep)roomTone.play('walk');
 }
 function canReact(){return !game.ending&&!talk()&&!game.handle&&!game.intro}
-function sitByCat(){
-  const x=game.sleeping?339:336,y=game.sleeping?271:275;
-  if(Math.abs(you.x-x)<38&&Math.abs(you.y-y)<33){
-    lin.pose=3;face(lin,cat);return;
-  }
-  walk(lin,x,y,()=>{lin.pose=3;face(lin,cat)},72);
-}
 function closeCold(byLin){
   game.fridge=false;roomTone.play('door');
   if(byLin){
     lin.pose=2;orient(lin,1,0);lin.reach=now;
-    if(voice.hidden)smile('你是不是想给整个城市降温？');
-    game.idleAt=now+4;
+    if(voice.hidden){
+      if(!life.memory.closed)game.fridgeJoke=true;
+      smile(life.memory.closed?roomText.promised:roomText.coolCity);
+    }
   }
 }
 function ambient(){
   if(now>game.nextTrain){
-    game.nextTrain=now+23+Math.random()*12;game.train=now;
+    game.nextTrain=now+23+storyRandom()*12;game.train=now;
     roomTone.play('train');
   }
-  if(game.fridge&&!game.ending){
-    const secs=now-game.opened;
-    if(game.nag===0&&secs>4&&canReact()){
-      game.nag++;say(lin,'冰箱。',2);face(lin,you);
-    }else if(game.nag===1&&secs>8&&canReact()){
-      game.nag++;say(lin,'……冰箱。',2);
-    }else if(game.nag===2&&secs>12&&canReact()){
-      game.nag++;walk(lin,482,232,()=>{if(game.fridge)closeCold(true)},93);
-    }
-    if(game.nag===3&&!lin.move&&game.fridge&&canReact())game.nag=2;
-    return;
-  }
-  if(game.toy||!canReact()||lin.move||now<game.idleAt)return;
-  game.idleAt=now+6+Math.random()*4;
-  if(lin.x>410||lin.x<246){sitByCat();return}
-  if(!game.sleeping&&!cat.move&&!game.ready){
-    if(nearby(you,cat)>60){
-      const points=[[254,246],[279,262],[273,282],[215,254]];
-      const p=points[game.fidget++%4];
-      walk(cat,...p,()=>face(cat,lin),53);
-    }
-    lin.pose=lin.pose===3?4:3;face(lin,cat);
-  }else{lin.pose=3;face(lin,cat)}
-  if(now-game.lastAction<9||!voice.hidden)return;
-  if(!game.sleeping&&!game.bed){
-    if(game.goal===0){say(lin,'别光看着呀，搭把手。\n沙发上那条毯子递我一下？',5);game.goal++}
-    else if(game.goal===1){
-      say(lin,'算了，我自己拿。你陪它玩一会儿。');
-      walk(lin,305,232,()=>{lin.pose=2;orient(lin,1,0);lin.reach=now;
-        later(1.3,()=>{if(!game.bed&&!game.ending){game.bed='毯子';settle();if(!lin.move)sitByCat()}})});
-      game.goal++;
-    }
-  }else if(!game.name&&game.bed){
-    say(lin,'小东西，过来……\n总不能一直叫你小东西吧？');
-    announce('点小猫，给它取个名字。',4);
-  }else if(game.sleeping){
-    if(game.goal!==7){say(lin,'睡着了。过来，给你留了个位置。',5);game.goal=7}
-    else announce('去林夏身边坐坐，或者再逛一会儿。');
-  }
+  life.tick();
 }
 // A slack yarn toy. The kitten stalks a moving tip and pounces when it stops.
 function startToy(){
   game.toy={x:cat.x+35,y:295,caught:0,next:now+.3};
-  you.pose=4;
-  say(lin,'绕个圈。它刚才把自己绕晕了。',3.2);
-  announce('在地毯上移动或轻点，逗它玩。按空格也可以。',4);
+  posture(you,4);life.startPlaying();
+  say(lin,roomText.dizzy,3.2);
+  announce(roomText.toyHint,4);
   answers.hidden=false;
-  const put=document.createElement('button');put.textContent='收起逗猫棒';
+  setLineAdvance();
+  const put=document.createElement('button');put.textContent=roomText.putAway;
   put.onclick=stopToy;answers.append(put);
 }
 function aim(x,y){
   const toy=game.toy;
+  toy.lastAim=now;toy.take=null;
   if(toy.next===Infinity&&Math.hypot(x-cat.x,y-cat.y)>22)toy.next=now+.16;
   toy.x=clamp(x,153,406);toy.y=clamp(y,236,311);
 }
 function stopToy(){
-  game.toy=null;cat.move=null;hide();game.lastAction=now;canvas.focus();
-  if(!game.name)choose(lin,'看来还是你有办法。\n给这小家伙起个名字吧？',[
-    ['我来取',nameIt],['你来取',()=>named('星期五')],['再想想',()=>say(lin,'嗯。还早。')]
+  game.toy=null;cat.move=null;life.endPlaying();hide();game.lastAction=now;canvas.focus();
+  if(!game.name)choose(lin,(life.memory.sharedToy?roomText.chasing:roomText.goodAtIt)+roomText.nameIt,[
+    [roomText.iName,nameIt],[roomText.youName,()=>named(roomText.friday)],[roomText.think,()=>say(lin,roomText.early)]
   ]);
-  else smile('好啦，'+game.name+'，今天放过这根线吧。');
+  else smile(roomText.stopPlaying(game.name));
 }
 function playToy(){
   const toy=game.toy;
-  if(!toy||now<toy.next)return;
-  face(you,toy);face(lin,cat);
+  if(!toy)return;
+  life.play(toy);
+  if(toy.take==null)face(you,toy);
+  if(now<toy.next)return;
   if(nearby(cat,toy)<17){
-    cat.move=null;roomTone.play('fabric');cat.grin=now+.5;
+    cat.move=null;roomTone.play('fabric');cat.caughtAt=now;
     toy.caught++;toy.next=Infinity;
-    if(toy.caught===1)smile('哎！抓到了！');
-    if(toy.caught===3)smile('我忽然觉得……\n它好像住两晚也没关系。');
+    if(toy.caught===1)smile(roomText.caught);
+    if(toy.caught===3)smile(roomText.twoNights);
     return;
   }
   if(!cat.move||nearby(cat.move,toy)>14)walk(cat,toy.x,toy.y,null,132);
 }
 function drawToy(){
-  const t=game.toy, x=you.x+you.dir*22, y=you.y-35;
-  c.strokeStyle='#ffd982';c.beginPath();c.moveTo(x,y);c.lineTo(x+you.dir*25,y-35);c.stroke();
-  c.strokeStyle='#f59a73';c.beginPath();c.moveTo(x+you.dir*25,y-35);
+  const t=game.toy,holder=t.take==null?you:lin;
+  const x=holder.x+holder.dir*23,y=holder.y-27;
+  const swing=holder===lin&&!decreased.matches?sin((now-t.take)*6)*6:0;
+  const tip=x+holder.dir*(abs(lin.x-you.x)<74?7:25)+swing;
+  c.strokeStyle='#ffd982';c.beginPath();c.moveTo(x,y);c.lineTo(tip,y-35);c.stroke();
+  c.strokeStyle='#f59a73';c.beginPath();c.moveTo(tip,y-35);
   c.quadraticCurveTo(t.x-9,t.y-3,t.x,t.y);c.stroke();
   rect('#823349',t.x-4,t.y-3,9,8);rect('#ff8069',t.x-3,t.y-3,7,6);rect('#ffd982',t.x-2,t.y-3,3,2);
 }
 function setBed(what){
   game.bed=what;roomTone.play('fabric');
-  if(what==='围巾')smile('你的新围巾？\n明天全是毛，我可不管啊。');
-  else smile('这条好。买回来我还没盖过呢。');
+  if(what==='围巾')smile(roomText.scarf);
+  else smile(roomText.blanket);
   settle();
 }
 function settle(){
@@ -204,10 +291,9 @@ function settle(){
   const moveIn=()=>{
     if(talk()||game.handle||game.toy){later(.5,moveIn);return}
     walk(cat,box.x,box.y-15,()=>{
-      game.sleeping=true;face(lin,cat);
-      if(!talk()&&voice.hidden)say(lin,'嘘……'+game.name+'睡着了。',3);
-      if(!lin.move&&!game.fridge&&!talk())sitByCat();
-      game.idleAt=now+5;
+      game.sleeping=true;
+      if(!life.rest&&!talk()&&voice.hidden)say(lin,roomText.asleep(game.name),3);
+      life.byCat();
     },55);
   };
   later(2.6,moveIn);
@@ -216,183 +302,261 @@ function nameIt(){
   hide();$('naming').hidden=false;$('nickname').focus({preventScroll:true});
 }
 function named(value){
-  game.name=value.trim()||'星期五';
+  game.name=value.trim()||roomText.friday;
   hide();canvas.focus({preventScroll:true});
-  smile(game.name+'。\n'+game.name+'，回头。');
+  smile(roomText.turnAround(game.name));
   face(cat,lin);meow();settle();
 }
-$('naming').onsubmit=e=>{e.preventDefault();named($('nickname').value)};
-$('later').onclick=()=>{hide();say(lin,'行。小东西，先借你个小名。')};
+$('naming').onsubmit=e=>{e.preventDefault();logAction('name',$('nickname').value);named($('nickname').value)};
+$('later').onclick=()=>{hide();say(lin,roomText.nickname)};
 function catTime(){
-  you.pose=4;face(you,cat);cat.move=null;
+  face(you,cat);posture(you,4);
   if(game.sleeping){
-    choose(you,game.name+'把脸埋进了'+game.bed+'里。',[
-      ['悄悄摸一下',()=>{roomTone.play('fabric');smile('你不是说，就看一眼吗？')}],
-      ['挨着林夏坐下',sitTogether],['让它睡吧',()=>{you.pose=0}]
+    choose(you,roomText.buried(game.name,game.bed),[
+      [roomText.pet,()=>{roomTone.play('fabric');smile(roomText.peek)}],
+      [roomText.sitLin,sitTogether],[roomText.sleep,()=>posture(you,0)]
     ]);return;
   }
-  face(cat,you);
+  if(game.ready){say(you,roomText.comeHere(game.name));return}
+  cat.move=null;face(cat,you);
   const actions=[
-    [game.sniff?'挠挠下巴':'伸手给它闻闻',()=>{
+    [game.sniff?roomText.scratch:roomText.sniff,()=>{
       game.sniff=true;you.pose=6;
-      if(!game.ready)walk(cat,you.x+you.dir*43,you.y-1,()=>{face(cat,you);meow()},47);
-      smile(game.name?'刚有名字就不理我了？':'我蹲了半个钟头。\n你一伸手它就过来了？');
+      walk(cat,you.x+you.dir*48,you.y-1,()=>{face(cat,you);meow()},47);
+      smile(game.name?roomText.ignore:roomText.trust);
     }]
   ];
-  if(!game.ready)actions.push(['挥挥逗猫棒',startToy]);
-  if(!game.name)actions.push(['给它取名',nameIt]);
-  if(!game.bed)actions.push(['拿围巾给它垫窝',()=>setBed('围巾')]);
-  if(game.name)actions.push(['叫它一声',()=>{face(cat,you);meow();say(you,game.name+'？',2)}]);
-  choose(cat,game.name?'喵呜。':'……喵？',actions);
+  actions.push([roomText.wave,startToy]);
+  if(!game.name)actions.push([roomText.nameCat,nameIt]);
+  if(!game.bed)actions.push([roomText.bedScarf,()=>setBed('围巾')]);
+  if(game.name)actions.push([roomText.callCat,()=>{face(cat,you);meow();say(you,roomText.call(game.name),2)}]);
+  choose(cat,game.name?roomText.namedMeow:roomText.shyMeow,actions);
 }
 function linTime(){
-  face(lin,you);face(you,lin);lin.move=null;lin.pose=3;you.pose=3;
+  face(lin,you);face(you,lin);lin.move=null;posture(lin,3);posture(you,3);
   if(!game.ready&&nearby(you,cat)<37)walk(cat,you.x-43*you.dir,you.y,()=>face(cat,you),73);
+  const knockQuestion=game.askedKnocks?[]:[[roomText.whyKnock,()=>{
+    choose(lin,roomText.recognize,[
+      [roomText.others,()=>{
+        game.askedKnocks=true;
+        say(lin,roomText.rhythm,5);
+      }]
+    ]);
+  }]];
   if(game.sleeping){
-    choose(lin,'小点声。'+game.name+'好不容易才睡着。',[
-      ['挨着她坐下',sitTogether],['我再转转',()=>smile('顺手把灯调暗一点嘛。')]
+    choose(lin,roomText.quiet(game.name),[
+      [roomText.sit,sitTogether],[roomText.wander,()=>smile(roomText.dimLight)],...knockQuestion
     ]);return;
   }
   if(game.visits.lin===1){
-    choose(lin,'我先声明，是它自己跟着我上楼的。\n就住今天一晚。',[
-      ['上次那只你也这么说。',()=>smile('上次是两晚。\n我这回已经很克制了。')],
-      ['那你怎么也淋湿了？',()=>say(lin,'伞给它了呀。\n……结果它怕伞，跑得比我还快。')],
-      ['想好叫什么了吗？',()=>game.name?smile('不是说好了叫'+game.name+'吗？'):choose(lin,'今天星期五。要不……星期五？',[
-        ['就叫星期五',()=>named('星期五')],['我有个主意',nameIt]
-      ])]
+    choose(lin,roomText.oneNight,[
+      [roomText.lastTime,()=>smile(roomText.restraint)],
+      [roomText.wet,()=>say(lin,roomText.umbrella)],
+      [roomText.nameIdea,()=>game.name?smile(roomText.alreadyNamed(game.name)):choose(lin,roomText.suggest,[
+        [roomText.acceptName,()=>named(roomText.friday)],[roomText.idea,nameIt]
+      ])],
+      ...knockQuestion
     ]);return;
   }
   const opts=[];
-  if(!game.bed)opts.push(['我去拿毯子',()=>say(lin,'沙发扶手旁边，红的那条。')]);
-  if(!game.name)opts.push(['商量一下名字',nameIt]);
-  opts.push(['你刚刚在看什么？',windowTime]);
-  choose(lin,game.ready?'你看，它自己知道往哪儿钻。':'好啦，先帮我想想办法。',opts);
+  if(!game.bed)opts.push([roomText.getQuilt,()=>say(lin,roomText.redQuilt)]);
+  if(!game.name)opts.push([roomText.discussName,nameIt]);
+  opts.push([roomText.watching,windowTime],...knockQuestion);
+  choose(lin,game.ready?roomText.knowsWay:roomText.help,opts);
 }
 function windowTime(){
   face(lin,you);
-  choose(lin,'你看见蓝招牌楼上那一扇窗没？\n我今天去看房了。',[
-    ['又去看房了？',()=>say(lin,'没签呢。我就量了量阳台。\n刚好能放下两把躺椅。',6)],
-    ['离车站是不是太近了？',()=>smile('是啊。但那边看得见天。\n不用伸着脖子从两栋楼中间找。')],
-    ['那猫住哪儿？',()=>smile('阳台呀！我都量……\n不是，说好了只住一晚的。')]
+  choose(lin,life.memory.windows>1?roomText.windowAgain:roomText.window,[
+    [roomText.visit,()=>say(lin,roomText.balcony,6)],
+    [roomText.station,()=>smile(roomText.sky)],
+    [roomText.catWhere,()=>smile(roomText.slip)]
   ]);
 }
 function fridge(){
   if(game.fridge){
-    closeCold(false);say(lin,game.nag?'谢谢。终于。':'牛奶放上层，下面那个架子坏了。');
+    closeCold(false);say(lin,game.nag?roomText.thanks:roomText.milk);
   }else{
     game.fridge=true;game.opened=now;game.nag=0;roomTone.play('door');
-    say(lin,game.visits.fridge>2?'你又来了。':'牛奶给你买的。\n猫粮在茶几上，别拿反了。');
+    say(lin,life.memory.closed?roomText.noHelp:game.visits.fridge>2?roomText.again:roomText.openFridge);
   }
 }
-function sofa(){
-  if(!game.bed){choose(you,'洗过的毯子，还带着太阳晒过的味道。',[
-    ['拿去垫纸箱',()=>setBed('毯子')],['还是用我的围巾',()=>setBed('围巾')]
-  ]);return}
-  if(game.sleeping)return sitTogether();
-  say(lin,'你等一下，别坐。\n我好像把眼镜落在坐垫里面了。');
+function quilt(){
+  choose(you,roomText.washed,[
+    [roomText.lineBox,()=>setBed('毯子')],[roomText.useScarf,()=>setBed('围巾')],
+    [roomText.sitDown,()=>walk(you,260,218,()=>life.join('sofa'))]
+  ]);
 }
 function carton(){
   if(game.sleeping)return catTime();
   if(!game.bed){
-    choose(lin,'纸箱底下有点凉。',[
-      ['把围巾铺进去',()=>setBed('围巾')],['去找毯子',()=>say(lin,'沙发上那条，借它睡一晚。')]
+    choose(lin,roomText.coldBox,[
+      [roomText.padBox,()=>setBed('围巾')],[roomText.findQuilt,()=>say(lin,roomText.borrow)]
     ]);
-  }else if(!game.name)choose(lin,'这算是有家了。门牌上写什么？',[['我来取名字',nameIt],['星期五',()=>named('星期五')]]);
-  else say(you,game.name+'，这边。');
+  }else if(!game.name)choose(lin,life.memory.gotQuilt?roomText.ready:roomText.address,[[roomText.chooseName,nameIt],[roomText.friday,()=>named(roomText.friday)]]);
+  else say(you,roomText.comeHere(game.name));
+}
+function stayUp(){
+  game.ending=false;game.lastAction=now;
+  say(lin,roomText.stayUp);
 }
 function sitTogether(){
+  life.interrupt();
   game.ending=true;keys.clear();cat.move=null;lin.move=null;
   if(game.fridge)closeCold(false);
-  walk(lin,334,267,()=>{lin.pose=3;orient(lin,1,0)},88);
-  walk(you,276,272,()=>{
-    you.pose=3;orient(you,1,0);
-    choose(lin,'你说，明天'+game.name+'还记得我们吗？',[
-      ['猫哪有那么笨。',()=>goodnight('也是。它比你还记路。')],
-      ['给它吃的就记得。',()=>goodnight('那你明天可得早起，别让它只记得我。')],
-      ['不记得就再认识一次。',()=>goodnight('好啊。那明天，换你先跟它打招呼。')]
+  let seated=0;
+  function arrive(a){
+    orient(a,1,0);posture(a,3);
+    if(++seated<2)return;
+    choose(lin,roomText.rememberUs(game.name),[
+      [roomText.clever,()=>goodnight(roomText.direction)],
+      [roomText.feed,()=>goodnight(roomText.wakeEarly)],
+      [roomText.againTomorrow,()=>goodnight(roomText.sayHello)],
+      [roomText.stay,stayUp]
     ]);
-  });
+  }
+  walk(lin,334,267,()=>arrive(lin),88);
+  walk(you,276,272,()=>arrive(you),97);
 }
 function goodnight(answer){
   game.memory=answer;lin.grin=now+3;say(lin,answer);
-  later(3.3,()=>{
-    choose(lin,'哎，明天早上吃什么？',[
-      ['楼下那家馄饨。',()=>finish('馄饨')],['包子，两个。',()=>finish('包子')],['再睡一会儿吧。',()=>finish('赖床')],
-      ['我还不想睡。',()=>{game.ending=false;game.lastAction=now;say(lin,'行。小声点，别吵醒它。')}]
+  afterLine(3.3,()=>{
+    choose(lin,roomText.breakfast,[
+      [roomText.shaxian,()=>finish('沙县小吃')],[roomText.buns,()=>finish('包子')],[roomText.sleepIn,()=>finish('赖床')]
     ]);
+    answers.dataset.prompt='breakfast';
   });
 }
 function finish(dinner){
   game.dinner=dinner;
-  say(lin,dinner==='赖床'?'那我晚一点叫你。':'好。\n那明天我叫你。');
-  later(3.5,()=>{
-    game.light=false;roomTone.play('click');hide();$('clock').hidden=$('tools').hidden=true;
-    $('dark').hidden=false;
-  });
-  later(5.9,()=>{$('nightline').textContent='晚安，'+game.name+'。';roomTone.music(false)});
-  later(7.3,()=>{$('again').hidden=false});
+  if(session.oldChoice){
+    const morning=dinner==='沙县小吃'
+      ?(game.readSign?roomText.noodles:roomText.dumplings)
+      :life.memory.windows?roomText.train:roomText.wake;
+    say(lin,dinner==='赖床'?(life.memory.sofas?roomText.sleepMore:roomText.later):morning);
+    lightsOut();return;
+  }
+  const lead=dinner==='沙县小吃'?[roomText.dumplings,roomText.share]:
+    dinner==='包子'?[roomText.brokenBun]:[roomText.callMe,roomText.fiveMore];
+  const turns=[...lead.map(text=>['林夏',text,3.1]),...roomText.breakfastTalk[dinner]];
+  function next(){
+    const [who,text,seconds]=turns.shift();
+    say(who==='你'?you:lin,text,seconds);
+    if(turns.length)afterLine(seconds,next);
+    else lightsOut();
+  }
+  next();
 }
-$('again').onclick=init;
+function lightsOut(){
+  timedLine(3.5,()=>{
+    game.light=false;roomTone.play('click');hide();$('clock').hidden=$('tools').hidden=true;
+    game.lightsOutAt=now;
+    $('nightline').textContent=roomText.goodnight(game.name);
+    $('dark').hidden=false;
+    timedLine(3.4,()=>waitForLine(()=>!$('dark').hidden));
+  });
+  later(5.9,()=>{
+    game.record=false;roomTone.music(false);roomTone.place('clinic');
+  });
+  later(8.8,()=>{clinic=morningVisit()});
+}
+
+// Use the story clock so resuming during either caption keeps its timing.
+function renderTimeJump(){
+  const age=now-game.lightsOutAt,afterCut=age-3.4;
+  $('rainNight').hidden=afterCut>=0;
+  $('sixYearsLater').hidden=afterCut<0;
+  const fade=value=>decreased.matches?1:clamp(value,0,1);
+  // The greeting starts 6.95s after lights out (8.8 + 1.65 - 3.5).
+  $('dark').style.opacity=fade(Math.min(age/1.25,(6.95-age)/1.15));
+  $('rainNight').style.opacity=fade(Math.min((age-.65)/.7,-afterCut/.45));
+  $('sixYearsLater').style.opacity=fade(afterCut/.5);
+}
 
 // Bounds are in art pixels. The last two coordinates are the place to walk to.
 function objects(){
   const area=(id,title,x,y,w,h,tx,ty,fn)=>({id,title,x,y,w,h,tx,ty,fn});
-  const beside=a=>a.x+(you.x<a.x?-1:1)*(a===lin?66:49);
+  const beside=a=>a.x+(you.x<a.x?-1:1)*(a===lin?66:57);
+  const catHeight=game.sleeping?32:cat.move&&cat.heading%2===0?54:42;
   return [
-    area('cat',game.name||'小猫',cat.x-22,cat.y-34,44,41,beside(cat),cat.y+5,catTime),
-    area('lin','林夏',lin.x-27,lin.y-(lin.pose>=3?82:100),54,lin.pose>=3?84:102,beside(lin),lin.y+12,linTime),
-    area('box','纸箱',364,226,61,44,352,275,carton),
-    area('fridge',game.fridge?'关上冰箱':'冰箱',499,46,game.fridge?102:77,170,530,236,fridge),
-    area('couch',game.bed?'沙发':'沙发上的毯子',215,141,185,81,303,239,sofa),
-    area('record',game.record?'停下唱片':'唱片机',403,130,58,54,433,239,()=>{
+    area('cat',game.name||roomText.cat,cat.x-26,cat.y-catHeight,52,catHeight+5,beside(cat),cat.y+5,catTime),
+    area('lin',roomText.lin,lin.x-27,lin.y-(lin.pose>=3?82:100),54,lin.pose>=3?84:102,beside(lin),lin.y+12,linTime),
+    area('box',roomText.box,364,226,61,44,352,275,carton),
+    area('fridge',game.fridge?roomText.closeFridge:roomText.fridge,499,46,game.fridge?102:77,170,530,236,fridge),
+    ...(!game.bed?[area('quilt',roomText.quilt,305,157,61,68,303,239,quilt)]:[]),
+    area('couch',roomText.sitDown,215,141,185,81,260,218,()=>life.join('sofa')),
+    area('record',game.record?roomText.stopRecord:roomText.record,403,130,58,54,433,239,()=>{
       game.record=!game.record;roomTone.play('click');roomTone.music(game.record);
-      say(lin,game.record?'这张先别翻面。\n第一首我还没听够。':'嘘。现在听得见它打呼了。');
+      const playing=game.record,visit=game.visits.record;
+      // Give the record an opening beat (or let the room go quiet first).
+      const lineLeft=!voice.hidden&&Number.isFinite(expires)?expires-now:0;
+      later(Math.max(playing?2.4:.65,lineLeft+.25),()=>{
+        if(game.record!==playing||game.visits.record!==visit||game.ending||clinic||
+          talk()||(!voice.hidden&&expires>now))return;
+        if(!playing)say(lin,roomText.purr);
+        else if(visit===1)say(lin,roomText.moon,5.5);
+        else if(visit===3)smile(roomText.rabbit);
+        else say(lin,roomText.firstTrack);
+      });
     }),
-    area('lamp','落地灯',179,85,45,85,202,235,()=>{
-      game.light=!game.light;roomTone.play('click');say(lin,game.light?'亮了。':'嗯，这样看得清外面。');
+    area('lamp',roomText.lamp,179,85,45,85,202,235,()=>{
+      blendShot(.28);game.light=!game.light;roomTone.play('click');say(lin,game.light?roomText.bright:roomText.outside);
     }),
-    area('table','茶几',421,260,147,57,467,258,()=>{
+    area('table',roomText.table,421,260,147,57,467,258,()=>{
       roomTone.play('cup');
       if(!game.sleeping&&!game.ready){
         walk(cat,373,286,meow,80);
-        smile('你摇一下袋子试试。\n……哎，好像不用了。');
-      }else say(lin,'你那杯我没放糖。蓝的。');
+        smile(roomText.bag);
+      }else say(lin,roomText.cup);
     }),
-    area('photos','拍立得',190,9,130,33,224,237,()=>{
-      say(lin,'别揭啊。\n墙上那个洞，全靠这几张照片挡着。');
+    area('photos',roomText.photos,190,9,130,33,224,237,()=>{
+      say(lin,roomText.hole);
     }),
-    area('coat','衣架',103,72,52,92,115,231,()=>{
+    area('coat',roomText.coat,103,72,52,92,115,231,()=>{
       if(!game.bed)setBed('围巾');
-      else say(lin,'我借你外套穿了一下。\n右边口袋里有半包糖，归你了。');
+      else say(lin,roomText.pocket);
     }),
-    area('door','玄关',18,37,89,169,77,240,()=>{
-      roomTone.play('door');say(lin,'你才刚回来。\n……哦，锁门啊。');
+    area('door',roomText.door,18,37,89,169,77,240,()=>{
+      roomTone.play('door');say(lin,roomText.lock);
     }),
-    area('window','窗外',179,0,300,143,258,234,()=>{roomTone.play('rain');windowTime()}),
-    area('plant','绿萝',132,149,54,68,154,246,()=>say(lin,'猫一直想啃它。\n明天换个高点的架子吧。')),
-    area('kettle','水壶',576,96,60,60,592,236,()=>{roomTone.play('cup');say(lin,'水刚烧好。小心烫。')})
+    area('window',life.rest==='window'?roomText.talkWindow:roomText.rain,179,0,300,143,258,230,()=>life.join('window')),
+    area('plant',roomText.plant,132,149,54,68,154,246,()=>say(lin,roomText.shelf)),
+    area('kettle',roomText.kettle,576,96,60,60,592,236,()=>{roomTone.play('cup');say(lin,roomText.hot)})
   ];
 }
 function hit(x,y){return objects().find(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)}
 function freeY(x,y){return clamp(y,x<190?227:236,x>414?265:320)}
 function clearMovement(){
   game.handle=null;game.touched=true;game.intro=false;game.lastAction=now;keys.clear();
-  game.idleAt=Math.max(game.idleAt,now+4);hide();you.pose=0;
+  life.leave();hide({keepLine:true});posture(you,0);
 }
 function approach(o){
+  if(life.rest==='window'&&(o.id==='window'||o.id==='lin')){
+    hide();windowTime();return;
+  }
+  if(life.joined('sofa')&&(o.id==='lin'||o.id==='couch')){
+    choose(lin,life.memory.sofas>1?roomText.sleepy:roomText.lean,[
+      [roomText.yes,()=>{lin.grin=now+1.5}],
+      ...(game.sleeping?[[roomText.checkCat(game.name),sitTogether]]:[[roomText.talkWindow,windowTime]]),
+      [roomText.walk,()=>moveTo(229,273)]
+    ]);return;
+  }
   clearMovement();game.handle=o.id;
+  life.focus(o.id);
   if(o.id==='lin')lin.move=null;
   if(o.id==='cat'&&!game.ready)cat.move=null;
   let x=clamp(o.tx,34,606),y=freeY(x,o.ty);
-  if(abs(x-lin.x)<50&&abs(y-lin.y)<49)x=lin.x+(you.x<=lin.x?-60:60);
-  if(o.id==='lin'&&!game.ready&&nearby(cat,{x,y})<43)x=cat.x+(x<lin.x?-52:52);
+  if(abs(x-lin.x)<50&&abs(y-lin.y)<49){
+    if(o.id==='window'||o.id==='couch')walk(lin,321,257,()=>face(lin,you));
+    else x=lin.x+(you.x<=lin.x?-60:60);
+  }
+  if(o.id==='lin'&&!game.ready&&nearby(cat,{x,y})<50)x=cat.x+(x<lin.x?-60:60);
   if(abs(x-box.x)<27&&abs(y-box.y)<16)x=box.x+44;
   if(o.id==='box'&&!game.sleeping){x=435;y=261}
   if(o.id==='cat'&&game.sleeping){x=440;y=261}
-  if(o.id==='couch'&&abs(x-cat.x)<40&&!game.sleeping)x=cat.x-50;
+  if(o.id==='quilt'&&abs(x-cat.x)<40&&!game.sleeping)x=cat.x-50;
   if(o.id==='lin'&&game.sleeping)x=lin.x-66;
   cam.manual=0;
-  walk(you,x,y,()=>{
+  walk(you,x,o.id==='couch'?218:o.id==='window'?230:y,()=>{
     game.handle=null;game.visits[o.id]=(game.visits[o.id]||0)+1;
     face(you,{x:o.x+o.w/2});o.fn();
   },139);
@@ -415,19 +579,25 @@ function position(el,x,y){
   el.style.left=left+'px';el.style.top=clamp(b,el.offsetHeight+9,canvas.clientHeight-20)+'px';
   el.style.setProperty('--tip',clamp(a-left+el.offsetWidth/2,14,el.offsetWidth-14)+'px');
 }
-canvas.onpointerdown=e=>{
-  if(paused()||e.button!==0||game.ending)return;
-  pointer={x:e.clientX,y:e.clientY,at:cam.x,down:e.pointerId};
-  canvas.setPointerCapture(e.pointerId);
+const reportSheet=$('report');
+reportSheet.onpointerdown=canvas.onpointerdown=e=>{
+  if(paused()||e.button!==0||(game.ending&&!canSkipLine()))return;
+  if(e.target.closest('button'))return;
+  if(e.currentTarget===reportSheet&&!canSkipLine())return;
+  pointer={x:e.clientX,y:e.clientY,at:cam.x,down:e.pointerId,line:canSkipLine()?lineSince:null};
+  e.currentTarget.setPointerCapture(e.pointerId);
 };
-canvas.onpointermove=e=>{
+reportSheet.onpointermove=canvas.onpointermove=e=>{
   if(e.pointerType==='mouse')mouse={x:e.clientX,y:e.clientY};
+  if(paused())return;
+  if(pointer?.down===e.pointerId&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>8)pointer.moved=true;
+  if(e.currentTarget===reportSheet)return;
   if(game.toy){
     const p=project(e.clientX,e.clientY);
-    if(p.y>193)aim(p.x,p.y);
+    if(p.y>193){logAction('aim',p.x,p.y);aim(p.x,p.y)}
     return;
   }
-  if(!pointer||pointer.down!==e.pointerId)return;
+  if(!pointer||pointer.down!==e.pointerId||clinic?.finale)return;
   if(abs(e.clientX-pointer.x)>8&&cam.w<635){
     pointer.drag=true;cam.manual=now+4.5;
     cam.x=clamp(pointer.at+(pointer.x-e.clientX)*cam.w/canvas.clientWidth,cam.w/2,640-cam.w/2);
@@ -435,51 +605,100 @@ canvas.onpointermove=e=>{
   }
 };
 canvas.onpointerleave=()=>mouse=null;
-canvas.onpointercancel=()=>pointer=null;
-canvas.onpointerup=e=>{
-  const down=pointer;pointer=null;
-  if(!down||down.drag||down.down!==e.pointerId||game.ending)return;
+reportSheet.onpointercancel=canvas.onpointercancel=()=>pointer=null;
+reportSheet.onpointerup=canvas.onpointerup=e=>{
+  const down=pointer;pointer=null;mouse=null;hover.hidden=true;
+  if(!down||down.drag||down.down!==e.pointerId||paused())return;
+  if(down.line!==null||canSkipLine()){
+    if(down.line===lineSince&&!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<=8){
+      if(now>=lineSince+clickAdvanceDelay)skipLine();
+      else runLog.note('忽略点按','新对白防误触');
+    }
+    return;
+  }
+  if(game.ending)return;
   const {x,y}=project(e.clientX,e.clientY);
+  worldTap(x,y);
+};
+function worldTap(x,y,dx=0,oldMopInput=false){
+  if(home?.mopping?.())logAction('mopTap',x,y);
+  else logAction('tap',x,y,dx);
+  if(home){home.tap(x,y,dx,oldMopInput);return}
+  if(clinic){clinic.tap(x,y);return}
   if(game.toy){aim(x,y);return}
   const o=hit(x,y);
   if(o)approach(o);else if(y>178)moveTo(x,y);
 };
 const directions=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'];
+const fastKeys=new Set(),fastRate=8,fastLabel=$('fastForward');
+fastLabel.textContent='快进 ×'+fastRate;
+function fastForwarding(){
+  // The interval between the two knocks is recorded for the later flashback.
+  return fastKeys.size>0&&!session.title&&!talk()&&!home?.betweenKnocks&&
+    !$('file').open&&(!reading()||!!recordClock);
+}
 function nearest(){
+  if(life.rest)return [objects().find(o=>o.id===(life.rest==='window'?'window':'couch')),0];
   return objects().filter(o=>o.id!=='cat'||!game.sleeping).map(o=>{
     const x=o.x+o.w/2;
     return [o,Math.hypot(x-you.x,o.ty-you.y)];
   }).sort((a,b)=>a[1]-b[1])[0];
 }
 document.addEventListener('keydown',e=>{
-  if(game.toy&&!paused()){
-    if(e.key==='Escape'){stopToy();return}
-    if(e.code==='Space'){e.preventDefault();aim(cat.x>290?216:367,245+Math.random()*57);return}
-    if(directions.includes(e.code))return;
-  }
-  if(e.key==='Escape'&&!pause.open){
-    if(!game.ending){
-      if(talk()){hide();canvas.focus()}else $('pause').click();
-    }
+  if(e.key==='Control'){
+    if(!e.repeat&&!session.title&&!menuOpen()&&!document.hidden&&
+       !e.target.matches('textarea,input:not([type=range]),[contenteditable]'))fastKeys.add(e.code);
     return;
   }
-  if(paused()||game.ending||!$('naming').hidden||e.target.tagName==='BUTTON')return;
-  if(directions.includes(e.code)){
-    e.preventDefault();if(e.repeat)return;
-    if(!keys.size){clearMovement();you.move=null}
-    cam.manual=0;keys.add(e.code);
-  }
-  if((e.code==='KeyE'||e.key==='Enter')&&!e.repeat){
+  if(paused())return;
+  if(e.key==='Escape'){
     e.preventDefault();
+    if(game.toy)control('stopToy');
+    else if(talk()&&!clinic?.finale&&!home&&!game.ending)control('hide');
+    else pauseGame();
+    return;
+  }
+  if(game.ending||!$('naming').hidden||e.target.tagName==='BUTTON'||e.target===$('waitTime'))return;
+  if(!directions.includes(e.code)&&!['Space','Enter','KeyE'].includes(e.code))return;
+  e.preventDefault();
+  if(!e.repeat)control(e.code);
+});
+function control(code,oldMopInput=false){
+  if(home?.mopping?.())logAction('mopKey',code);
+  else logAction('key',code);
+  if(code==='hide'){hide();canvas.focus();return}
+  if(code==='stopToy'){stopToy();return}
+  if(game.toy){
+    if(code==='Space')aim(cat.x>290?216:367,245+storyRandom()*57);
+    return;
+  }
+  if(clinic){clinic.key(code);return}
+  if(home){home.key(code,oldMopInput);return}
+  if(directions.includes(code)){
+    if(!keys.size){clearMovement();you.move=null}
+    cam.manual=0;keys.add(code);
+  }else if(code!=='Space'){
     if(talk())answers.querySelector('button')?.focus();else approach(nearest()[0]);
   }
+}
+function releaseKeys(){
+  fastKeys.clear();fastLabel.hidden=true;
+  if(keys.size){logAction('release');keys.clear()}
+}
+document.addEventListener('keyup',e=>{
+  if(e.key==='Control')fastKeys.delete(e.code);
+  if(keys.delete(e.code))logAction('up',e.code);
 });
-document.addEventListener('keyup',e=>keys.delete(e.code));
 function steer(dt){
+  if(you.move){
+    life.makeWay(you.move.x-you.x,you.move.y-you.y);
+    return;
+  }
   const down=(a,b)=>Number(keys.has(a)||keys.has(b));
   const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
   const y=down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
   if(!x&&!y)return;
+  life.makeWay(x,y);
   const speed=dt*124/(Math.hypot(x,y)||1);
   you.x=clamp(you.x+x*speed,27,610);you.y=freeY(you.x,you.y+y*speed);
   orient(you,x,y);
@@ -488,23 +707,30 @@ function steer(dt){
 }
 function fit(dt){
   const w=canvas.clientWidth,h=canvas.clientHeight,ratio=w/h;
-  const close=game.ending?1.47:(talk()?1.12:1);
+  const close=game.ending?1.47:life.rest==='sofa'?1.33:life.rest==='window'?1.16:(talk()?1.12:1);
   const ease=decreased.matches?1:1-Math.exp(-dt*4.5);
   cam.zoom+=(close-cam.zoom)*ease;
   cam.w=Math.max(226,Math.min(640,360*ratio)/cam.zoom);cam.h=cam.w/ratio;
   let x=game.ending?333:you.x;
   if(!game.touched)x=ratio<1?285:320;
+  else if(life.rest)x=you.x+(you.x>308?-24:24);
   else if(game.toy)x=clamp((cat.x+you.x)/2,240,330);
-  else if(speaker&&speaker!==you&&cam.manual<now)x=you.x*.5+speaker.x*.5;
+  else if(speaker&&!voice.hidden&&speaker!==you&&cam.manual<now)x=you.x*.5+speaker.x*.5;
+  // Keep the whole kitten in a portrait shot when there's room for both.
+  if(ratio<1&&game.ready&&!game.ending&&!life.rest&&abs(you.x-cat.x)<cam.w-68){
+    const margin=cam.w/2-34;
+    x=clamp(x,Math.max(you.x,cat.x)-margin,Math.min(you.x,cat.x)+margin);
+  }
   if(cam.manual<now)cam.x+=(x-cam.x)*ease;
   cam.x=clamp(cam.x,cam.w/2,640-cam.w/2);
-  cam.y=clamp(180+(cam.zoom-1)*65,Math.min(180,cam.h/2),Math.max(180,360-cam.h/2));
+  const focus=life.rest==='window'?154:life.rest==='sofa'?169:180+(cam.zoom-1)*65;
+  cam.y+= (clamp(focus,Math.min(180,cam.h/2),Math.max(180,360-cam.h/2))-cam.y)*ease;
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;g.imageSmoothingEnabled=false}
 }
 function overlays(){
   if(expires<=now)voice.hidden=true;
   if(!voice.hidden&&speaker){
-    let h=speaker===cat?42:(speaker.pose>=3?92:111);
+    let h=speaker===cat?52:(speaker.pose>=3?92:111);
     for(const a of [lin,you]){
       if(abs(a.x-speaker.x)<82)h=Math.max(h,speaker.y-a.y+(a.pose>=3?92:111));
     }
@@ -527,21 +753,26 @@ function overlays(){
   hover.hidden=!active;canvas.style.cursor=active?'pointer':'crosshair';
 }
 function pauseGame(){
-  if(pause.open||!$('dark').hidden)return;
-  keys.clear();pointer=null;pause.showModal();roomTone.stop(true);
+  if(menuOpen()||session.title||!$('dark').hidden)return;
+  releaseKeys();pointer=null;autoSave();pause.showModal();roomTone.stop(true);
+  $('saveGame').disabled=$('loadGame').disabled=!!session.debugScene;
+  $('saveStatus').textContent=saveMessage();
 }
 $('pause').onclick=pauseGame;
 $('resume').onclick=()=>pause.close();
-$('restart').onclick=()=>{pause.close();init()};
-pause.onclose=()=>{roomTone.stop(false);canvas.focus({preventScroll:true})};
+pause.onclose=()=>{
+  if(!menuOpen())roomTone.stop(document.hidden);
+  if(!paused()&&$('naming').hidden)canvas.focus({preventScroll:true});
+};
 $('sound').onclick=()=>{
   muted=!muted;roomTone.mute(muted);$('sound').classList.toggle('off',muted);
   $('sound').ariaLabel=$('sound').title=muted?'打开声音':'静音';canvas.focus();
 };
 document.addEventListener('pointerdown',roomTone.wake);
 document.addEventListener('keydown',roomTone.wake);
-document.addEventListener('visibilitychange',()=>{keys.clear();roomTone.stop(paused())});
-window.addEventListener('blur',()=>keys.clear());
+document.addEventListener('visibilitychange',()=>{releaseKeys();if(document.hidden)autoSave();roomTone.stop(document.hidden||pause.open||$('runtimeLog').open)});
+window.addEventListener('blur',releaseKeys);
+window.addEventListener('pagehide',autoSave);
 
 const stage=document.createElement('canvas');stage.width=640;stage.height=360;
 const c=stage.getContext('2d');c.imageSmoothingEnabled=false;
@@ -582,21 +813,53 @@ function city(time){
     if(i%5===0)rect('#d3effe3c',x,y-7,1,7);
   }
 }
-function drawActor(a,t){
-  const walking=a.move||(a===you&&keys.size),pellet=a===cat;
-  const blink=(t+(a===lin?1:0))%4<.17;
-  const smile=now<a.grin;
-  if(pellet){
-    sprite(walking?33+Math.floor(a.walk)%2:smile?35:blink?37:32,a.x,a.y,a.dir);
-  }else{
-    drawPerson(a,walking,blink,smile,t);
+// 32px kitten tiles, drawn at the same pixel scale as the people.
+function drawCat(t){
+  let row=cat.dir<0?3:0,frame=1,y=cat.y-54;
+  if(game.sleeping){
+    row=3;frame=3;
+    y=box.y-63+(sin(t*2)>.55?1:0);
+    c.save();c.beginPath();c.rect(box.x-32,box.y-81,64,64);c.clip();
+  }else if(cat.move){
+    row=[1,3,2,0][cat.heading];
+    frame=[0,1,2,1][Math.floor(cat.walk)%4];
+    if(!decreased.matches&&(game.toy||game.ready)){
+      const remaining=nearby(cat,cat.move)-(game.toy?17:0);
+      y-=(game.toy?9:14)*sin(Math.PI*clamp(remaining/38,0,1));
+    }
+  }else if(game.toy&&now-cat.caughtAt<.5){
+    row=4;frame=[1,2,3,2,1][Math.floor((now-cat.caughtAt)*10)];
+  }else if(now<cat.grin)frame=7;
+  else if(t%4.6<.16)frame=6;
+  else if(!decreased.matches){
+    const tail=sin(t*3);
+    frame=tail>.6?4:tail<-.6?5:1;
   }
+  c.drawImage(art.marmalade,frame*32,row*32,32,32,round(cat.x)-32,round(y),64,64);
+  if(game.sleeping)c.restore();
 }
-// Atlas layout in tools/pack_lpc.py. Ground contact is row 62 for both people.
-function drawPerson(a,walking,blink,smiling,t){
+// Atlas layout in tools/paint_cast.py. Ground contact is row 62 for both people.
+function drawPerson(a,t,holding=false){
+  const bend=a.bend;
+  if(bend){
+    const progress=(now-bend.at)/(bend.duration??.4);
+    if(progress>=0&&progress<1){
+      const step=Math.floor(progress*4);
+      const frame=(bend.chair?0:4)+(bend.rising?3-step:step);
+      c.save();c.translate(round(a.x),round(a.y));c.scale(bend.dir,1);
+      c.drawImage(art.posture,frame*64,a===lin?64:0,64,64,-64,-124,128,128);
+      c.restore();return;
+    }
+  }
+  const walking=a.move||(a===you&&keys.size);
+  const blink=(t+(a===lin?1:0))%4<.17;
+  const smiling=now<a.grin;
   let frame;
   const seated=a.pose>=3;
   if(walking)frame=Math.floor(a.walk)%8;
+  else if(a.pose===7)frame=a.drowsy?23:(clinic?20:life.lean()?22:20)+Number(blink||(a===lin&&life.dozing));
+  else if(a===lin&&life.sipping)frame=blink?25:24;
+  else if(a.pose===6||(a===you&&game.toy))frame=blink?19:18;
   else if(seated){
     frame=smiling?15:blink?14:a.pose===3?13:12;
   }else if(a.pose===2&&now-a.reach<.5){
@@ -606,12 +869,22 @@ function drawPerson(a,walking,blink,smiling,t){
   }
   const heading=seated?(a.dir<0?1:3):a.heading;
   const row=(a===lin?4:0)+heading;
-  c.drawImage(art.lpc,frame*64,row*64,64,64,round(a.x)-64,round(a.y)-124,128,128);
+  if(holding)frame+=26;
+  c.drawImage(art.friday,frame*64,row*64,64,64,round(a.x)-64,round(a.y)-124,128,128);
+  if(a===lin&&!clinic){
+    if(life.carrying){
+      c.drawImage(art.quilt,round(a.x)+2,round(a.y)-(walking?63:48),34,39);
+    }
+    if(life.sipping){
+      const x=round(a.x)+16,y=round(a.y)-40;
+      for(let i=0;i<9;i++)rect('#ffe4bd90',x+4+sin(t*3+i*.6)*2,y-3-i,1,1);
+    }
+  }
 }
 function draw(){
   const t=decreased.matches?1:now;
   city(t);c.drawImage(art.room,0,0);
-  if(game.bed!=='毯子')c.drawImage(art.quilt,306,159);
+  if(game.bed!=='毯子'&&!life.carrying)c.drawImage(art.quilt,306,159);
   if(!game.light){
     rect('#10173394',0,0,640,360);
     pool(312,69,180,80,'#82c0ff51');
@@ -640,44 +913,104 @@ function draw(){
   for(const a of [...actors,box]){
     if(a===cat&&game.sleeping)continue;
     const width=a===cat?24:a===box?41:32;
-    pool(a.x,a.y,width,8,'#210f26b5');pool(a.x,a.y-1,width*.82,5,'#1e0c1fa6');
+    const floor=a.pose===7?a.y-18:a.y;
+    pool(a.x,floor,width,8,'#210f26b5');pool(a.x,floor-1,width*.82,5,'#1e0c1fa6');
   }
   const items=[...actors,box].sort((a,b)=>a.y-b.y);
   for(const a of items){
     if(a===box){
       sprite(game.bed?39:38,a.x,a.y);
-      if(game.sleeping){
-        sprite(36,a.x,a.y-16+(sin(t*2)>.55?1:0),-1);
-        rect('#cb764b',a.x-14,a.y-18,31,2);
-      }
+      if(game.sleeping)drawCat(t);
     }
-    else if(a===cat&&game.sleeping)continue;
-    else drawActor(a,t);
+    else if(a===cat){if(!game.sleeping)drawCat(t)}
+    else drawPerson(a,t);
   }
   if(game.toy)drawToy();
   c.drawImage(art.near,0,0);
+  if(now<.62)rect('rgba(20,14,30,'+(1-easeInOut(now/.62))+')',0,0,640,360);
+  present();
+}
+// A change of lens (e.g. faces to tabletop) needs the previous crop, not
+// the whole stage. Only retain a frame during the dissolve, never on replay.
+let shotBlend=null;
+function blendShot(seconds=.42){
+  if(session.restoring||decreased.matches||!canvas.width||!canvas.height)return;
+  const still=document.createElement('canvas');
+  const scale=Math.min(1,1280/Math.max(canvas.width,canvas.height));
+  still.width=round(canvas.width*scale);still.height=round(canvas.height*scale);
+  still.getContext('2d').drawImage(canvas,0,0,still.width,still.height);
+  shotBlend={still,at:now,seconds};
+}
+function present(){
   g.imageSmoothingEnabled=false;
   g.fillStyle='#171321';g.fillRect(0,0,canvas.width,canvas.height);
   g.drawImage(stage,cam.x-cam.w/2,cam.y-cam.h/2,cam.w,cam.h,0,0,canvas.width,canvas.height);
+  if(shotBlend){
+    const {still,at,seconds}=shotBlend;
+    const f=(now-at)/seconds;
+    if(f>=1||f<0||decreased.matches)shotBlend=null;
+    else{
+      g.save();g.globalAlpha=1-easeInOut(f);
+      g.drawImage(still,0,0,canvas.width,canvas.height);g.restore();
+    }
+  }
+}
+// A fixed story clock makes walking, knock intervals and all pending dialogue
+// reproducible regardless of display refresh rate. Menus never advance it.
+const stepSeconds=.025;
+function advance(){
+  session.frame++;
+  if(reading()){recordClock?.(stepSeconds);return}
+  if($('file').open)return;
+  now=round((now+stepSeconds)*1000)/1000;
+  if(home)home.tick(stepSeconds);
+  else{
+    for(const ev of events.filter(ev=>ev.time<=now)){
+      events.splice(events.indexOf(ev),1);ev.fn();
+    }
+    if(clinic)clinic.tick?.(stepSeconds);
+    else{
+      steer(stepSeconds);playToy();actors.forEach(a=>updateActor(a,stepSeconds));ambient();
+    }
+  }
+  if(expires<=now)voice.hidden=true;
+  if(showHintUntil<=now)hint.hidden=true;
+}
+function renderWorld(dt){
+  if(home)home.render(dt);
+  else if(clinic)clinic.render(dt);
+  else{
+    fit(dt);draw();overlays();
+    if(!decreased.matches)$('clock').querySelector('span').textContent='22:'+Math.min(59,47+Math.floor(now/60));
+  }
+  if(!$('dark').hidden)renderTimeJump();
+  if(!session.title)renderChapter();
 }
 function tick(stamp){
-  const dt=Math.min((stamp-last)/1000,.08);last=stamp;
-  if(!paused()){
-    now+=dt;acc+=dt;
-    if(acc>1/45){
-      for(const ev of events.filter(ev=>ev.time<=now)){
-        events.splice(events.indexOf(ev),1);ev.fn();
+  const dt=clamp((stamp-last)/1000,0,.08);last=stamp;
+  if(!document.hidden&&!menuOpen()){
+    // Run more fixed steps, not larger ones: saved inputs still replay on the same frames.
+    const fast=fastForwarding();
+    if(fast===fastLabel.hidden)runLog.note('速度',fast?'Ctrl ×'+fastRate:'原速');
+    fastLabel.hidden=!fast;
+    acc+=dt*(fast?fastRate:1);
+    if(acc>=stepSeconds){
+      const steps=Math.floor((acc+1e-9)/stepSeconds);
+      acc=Math.max(0,acc-steps*stepSeconds);
+      if(!session.title){
+        for(let i=0;i<steps;i++)advance();
+        if(session.frame%80<steps)autoSave();
       }
-      steer(acc);playToy();actors.forEach(a=>updateActor(a,acc));ambient();roomTone.tick();
-      fit(acc);draw();overlays();
-      if(!decreased.matches)$('clock').querySelector('span').textContent='22:'+Math.min(59,47+Math.floor(now/60));
-      acc=0;
+      if(!reading()&&!$('file').open)renderWorld(steps*stepSeconds);
+      roomTone.tick();
     }
   }
   requestAnimationFrame(tick);
 }
-Promise.all(['city','room','near','cast','lpc','cold','quilt'].map(key=>{
-  const img=new Image();art[key]=img;img.src='rain/'+key+'.png';return img.decode();
-})).then(()=>{init();requestAnimationFrame(tick)}).catch(()=>{
-  hint.textContent='房间画面未能载入。请确认 rain 文件夹和 rain.html 在一起，再刷新。';
+Promise.all(['ward','meeting','table','sleeves','chair','street','landing','railing','threshold','inside','foyer','city','room','near','cast','friday','posture','marmalade','cold','quilt'].map(key=>{
+  const img=new Image();art[key]=img;img.src='rain/'+key+'.png';
+  return img.decode().catch(error=>{runLog.error(key+'.png 解码失败',error);throw error});
+})).then(()=>{bootSession();requestAnimationFrame(tick)}).catch(error=>{
+  runLog.error('游戏启动失败',error);
+  hint.textContent='房间画面未能载入。请确认 rain 文件夹和 index.html 在一起，再刷新。';
 });

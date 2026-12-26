@@ -3,722 +3,227 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0E14">
-<title>不可替代性测试</title>
-<style>
-  :root{color-scheme:dark;background:#0b0e14;color:#d4dce4;font:14px/1.75 ui-monospace,SFMono-Regular,Consolas,"PingFang SC","Microsoft YaHei",monospace}
-  *{box-sizing:border-box}
-  body{margin:0}
-  [hidden]{display:none!important}
-  .room,.shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-  .room{object-fit:cover;object-position:50% 62%;image-rendering:pixelated}
-  .shade{background:radial-gradient(ellipse at 50% 48%,transparent 20%,#0b0e1470 70%,#0b0e14e8 100%),linear-gradient(180deg,#0b0e148c,transparent 25% 70%,#0b0e14b8)}
-  .cover{position:relative;min-height:100svh;display:grid;align-items:center;padding:96px clamp(25px,8vw,124px);isolation:isolate}
-  .cover .room,.cover .shade{z-index:-1}
-  .cover .shade{background:linear-gradient(90deg,#080e17e0 0%,#080e1780 39%,transparent 76%),radial-gradient(ellipse at 56% 50%,transparent 24%,#0b0e1459 72%,#080c13d6 100%)}
-  .mark{position:absolute;top:calc(22px + env(safe-area-inset-top));left:clamp(25px,8vw,124px);display:flex;align-items:center;gap:8px;margin:0;color:#b4becb;font-size:12px;letter-spacing:.11em}
-  .mark svg{width:16px;height:16px;color:#a9bdc8}
-  .cover-copy{width:fit-content;max-width:100%;margin-top:-10vh}
-  body:has(.terminal[open]) .cover-copy{visibility:hidden}
-  .cover-title{font:650 clamp(32px,6vw,84px)/1.13 "Songti SC","Noto Serif CJK SC","SimSun",serif;letter-spacing:-.035em;color:#edf2f5;margin:0}
-  .cover-title-en{font-size:12px;letter-spacing:.29em;color:#b7c6d3;margin:17px 0 34px}
-  .entry{display:flex;align-items:center;gap:18px;padding-inline:0 20px;border-block:1px solid #a4bac462}
-  .entry svg{width:15px;height:15px;color:#afc4cf}
-  button{font:inherit;color:#c5cfda;background:none;border:0;padding:8px 4px;min-height:44px;cursor:pointer;letter-spacing:.08em;text-underline-offset:5px}
-  button:hover{color:#f1f4f7;text-decoration:underline}
-  button:focus-visible{outline:1px solid #b8c9dc;outline-offset:4px}
-  ::selection{background:#b8c9dc;color:#0b0e14}
-  .terminal{color:inherit;width:min(calc(100% - 36px),33rem);max-height:calc(100dvh - 36px);margin:auto;border:1px solid #74899f59;background:#0e1520ec;padding:clamp(20px,4vw,38px);overflow:auto}
-  .terminal[open]{animation:terminal-in 400ms ease-out both}
-  .terminal::backdrop{background:#080c139e}
-  .terminal[open]::backdrop{animation:veil-in 400ms ease-out both}
-  .terminal-header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #74899f44;margin-bottom:21px;padding-bottom:5px}
-  .terminal h2:focus{outline:none}
-  .terminal h2{font:inherit;font-size:12px;letter-spacing:.12em;margin:0;color:#aebccc}
-  .dismiss{font-size:12px;color:#aebccc}
-  .output{min-height:163px;margin:0;line-height:1.85;letter-spacing:.04em}
-  .output > div{min-height:2.45em;overflow-wrap:anywhere}
-  .output > div:first-child{font-size:17px;color:#e6edf5}
-  .output > div:last-child{min-height:3.7em}
-  .prompt-slot{min-height:45px;margin-top:13px;display:flex;flex-wrap:wrap;gap:0 22px}
-  .reply-muted{color:#aebccc}
-  .doctor-frame{display:grid;grid-template-columns:96px minmax(0,1fr);gap:20px;align-items:start}
-  .doctor-frame:has(.portrait[hidden]){display:block}
-  .portrait{display:block;width:100%;height:auto;image-rendering:pixelated;border:1px solid #839f9d56}
-  .terminal[data-mode="doctor"] .output > div{font-size:inherit;margin-bottom:9px;min-height:0}
-  .terminal[data-mode="doctor"] .output{min-height:130px}
-  .terminal[data-mode="doctor"] .terminal-header h2::before{content:"";display:inline-block;width:5px;height:5px;background:#a8bfb9;margin-right:9px;vertical-align:2px}
-  .prompt{color:#e6edf5}
-  .prompt:not([hidden]){animation:veil-in 360ms ease-out both}
-  .memory{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#070608;color:#f2e5dc}
-  .memory::backdrop{background:#070608}
-  .memory-view{position:absolute;inset:0;opacity:0;transition:opacity 340ms ease-out}
-  .memory[data-phase="return"] .memory-view{transition-duration:260ms}
-  .memory[data-phase="door"] .memory-view,.memory[data-phase="opening"] .memory-view,.memory[data-phase="scene"] .memory-view{opacity:1}
-  .memory-view canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:center;image-rendering:pixelated}
-  .memory-shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,transparent 22%,#0d080c30 64%,#09060ac6 100%)}
-  .memory-action,.memory-dialogue{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
-  .memory-action{top:68%;color:#eddece;white-space:nowrap;padding-inline:13px;border:1px solid #ddbd9c60;background:#1a1014d9}
-  .memory-action kbd{font:inherit;font-size:12px;color:#d1ad8a;margin-right:9px}
-  .memory-dialogue{bottom:max(110px,calc(env(safe-area-inset-bottom) + 80px));margin:0;width:max-content;max-width:calc(100% - 40px);padding:8px 13px;background:#100a0ecc;font-size:clamp(16px,2vw,20px);line-height:1.55}
-  .memory-controls{position:absolute;bottom:max(40px,calc(env(safe-area-inset-bottom) + 16px));left:0;right:0;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 12px;padding-inline:14px}
-  .memory-controls button{color:#f0d9c1;background:#170e16e6;border:1px solid #c69a7359;padding-inline:11px}
-  .memory-controls button:focus-visible{outline-color:#e2b990}
-  .memory-dialogue[data-speaker="你"]{color:#e7ccaa}
-  .memory-dialogue[data-speaker="你"]::before{content:"你：";font-size:.75em}
-  .memory-skip{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));color:#d7bdab;font-size:12px;background:#170e16b3;padding-inline:8px}
-  .memory-action:focus-visible{outline-color:#e2b990}
-  .memory:focus{outline:none}
-  @media(pointer:coarse){.memory-action kbd{display:none}}
-  @media(prefers-reduced-motion:reduce){.memory-view{transition:none}}
-  @keyframes terminal-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes veil-in{from{opacity:0}to{opacity:1}}
-  @media (max-aspect-ratio:3/4){
-    .room{object-position:73% center}
-    .cover{align-items:end;padding-bottom:max(92px,calc(env(safe-area-inset-bottom) + 32px))}
-    .cover-copy{margin-top:0}
-    .cover .shade{background:linear-gradient(0deg,#080e17f0 0%,#080e1769 58%,#080e1745 100%),radial-gradient(ellipse at center,transparent 28%,#0b0e1480 100%)}
-  }
-  @media(max-width:460px){.doctor-frame{grid-template-columns:66px minmax(0,1fr);gap:13px}}
-  @media (prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important}}
-</style>
+<meta name="theme-color" content="#12121e">
+<title>星期五，雨 · 不可替代性测试</title>
+<link rel="stylesheet" href="rain/night.css">
 </head>
 <body>
-<main class="cover" aria-labelledby="game-title">
-  <canvas id="room" class="room" width="240" height="176" role="img" aria-label="夜里的观察室，窗边放着两把空椅子"></canvas>
-  <div class="shade" aria-hidden="true"></div>
-  <p class="mark"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M6 2H2v4m8-4h4v4m0 4v4h-4m-4 0H2v-4m6-5v6M5 8h6" stroke="currentColor"/></svg>人类连续性研究所</p>
-  <div class="cover-copy">
-    <h1 id="game-title" class="cover-title">不可替代性测试</h1>
-    <p class="cover-title-en" lang="en">IRREPLACEABLE</p>
-    <button class="entry" id="connect" type="button" aria-haspopup="dialog">开始游戏<svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor"/></svg></button>
+<main id="night">
+  <canvas width="640" height="360" tabindex="0" aria-label="雨夜回家。点地面移动，点楼门、楼梯和房门互动。也可以用方向键走动，按 E 互动。"></canvas>
+  <section id="title" hidden aria-labelledby="gameName">
+    <div>
+      <h1 id="gameName">星期五，雨</h1>
+      <p>不可替代性测试</p>
+    </div>
+    <nav aria-label="主菜单">
+      <button id="continue" hidden>继续会话</button>
+      <small id="where" hidden></small>
+      <button id="start">开始游戏</button>
+      <button id="loadTitle" hidden>读取存档</button>
+      <button id="openDebug" type="button" aria-haspopup="dialog">调试跳转</button>
+    </nav>
+    <small id="notice" role="status"></small>
+  </section>
+  <button id="logShortcut" title="运行日志（F2）">运行日志</button>
+  <div id="chapter" hidden></div>
+  <div id="fastForward" hidden></div>
+  <div id="clock"><svg viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12 1 4.1 4.1 0 1 1 0 8M9 13l-2 5m7-5-3 8m7-4-1 3"/></svg>周五<span>22:47</span></div>
+  <div id="tools">
+    <button id="sound" aria-label="静音" title="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="pause" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
   </div>
+  <div id="voice" role="status" hidden></div>
+  <div id="hover" hidden></div>
+  <div id="hint" aria-live="polite"></div>
+  <div id="answers" hidden></div>
+  <div id="reverse" hidden>
+    <label for="waitTime" data-copy="history.waitLabel"><span id="waitState" data-copy="history.removed"></span></label>
+    <input id="waitTime" type="range" min="0" max="100" value="100">
+    <div><button id="originalTime" data-copy="history.original"></button><span data-copy="history.optimized"></span></div>
+  </div>
+  <div id="memoryDate" hidden></div>
+  <section id="report" class="sheet" aria-label="本次重建" hidden>
+    <header data-copy="meeting.institute"><span data-copy="meeting.optimized"></span></header>
+    <h2 data-copy="meeting.instance"><small data-copy="meeting.number"></small></h2>
+    <dl>
+      <dt data-copy="meeting.face"></dt><dd data-copy="meeting.faceScore"></dd>
+      <dt data-copy="meeting.memory"></dt><dd data-copy="meeting.memoryScore"></dd>
+      <dt data-copy="meeting.behavior"></dt><dd data-copy="meeting.behaviorScore"></dd>
+    </dl>
+    <h3 data-copy="meeting.fixed"><small data-copy="meeting.inspect"></small></h3>
+    <div id="changes"></div>
+    <div id="comparison" aria-live="polite" aria-atomic="true">
+      <div><span data-copy="meeting.before"></span><q id="originalLine"></q></div>
+      <div><span data-copy="meeting.after"></span><q id="revisedLine"></q></div>
+      <small id="rationale"></small>
+    </div>
+    <footer data-copy="meeting.score"><strong data-copy="meeting.percent"></strong></footer>
+  </section>
+  <section id="dayOne" aria-live="polite" hidden>
+    <div class="sheet">
+      <header data-copy="A.application"><span data-copy="A.confirmed"></span></header>
+      <h2 data-copy="A.day"></h2>
+    </div>
+    <div id="firstDayText" hidden>
+      <h2 data-tail="A.title"><small data-copy="A.label"></small></h2>
+    </div>
+  </section>
+  <form id="naming" hidden>
+    <label for="nickname" data-copy="room.askName"></label>
+    <input id="nickname" maxlength="10" data-placeholder="room.friday" autocomplete="off">
+    <button data-copy="room.chooseNameButton"></button><button type="button" id="later" data-copy="room.laterButton"></button>
+  </form>
+  <section id="dark" role="status" hidden>
+    <div id="rainNight">
+      <p id="nightline"></p>
+      <time datetime="2092-06-18" data-copy="room.nightDate"></time>
+    </div>
+    <div id="sixYearsLater" hidden>
+      <p data-copy="room.sixYears"></p>
+      <time datetime="2098-11-07T05:26" data-copy="room.morningDate"></time>
+    </div>
+  </section>
 </main>
-<dialog id="terminal" class="terminal" aria-labelledby="terminal-title">
-  <div class="terminal-header">
-    <h2 id="terminal-title" tabindex="-1" autofocus>值班 AI 医生 · 许</h2>
-    <form method="dialog"><button type="submit" class="dismiss">关闭</button></form>
-  </div>
-  <div class="doctor-frame">
-    <canvas id="portrait" class="portrait" width="64" height="72" role="img" aria-label="AI 医生许的像素头像：银发、灰绿眼睛，穿浅色诊疗服" hidden></canvas>
-    <div class="output" id="output" role="log" aria-label="会话记录"></div>
-  </div>
-  <div class="prompt-slot">
-    <button id="start" class="prompt" type="button" hidden>[ 开始治疗 ]</button>
-    <button id="confirm" class="prompt" type="button" hidden>[ 是我 ]</button>
-    <button id="deny" class="prompt reply-muted" type="button" hidden>不是我</button>
-    <button id="archive" class="prompt" type="button" hidden>[ 查看病历 ]</button>
-    <button id="leave" class="prompt" type="button" hidden>[ 退出会话 ]</button>
-  </div>
+<dialog id="debugScenes" aria-labelledby="debugTitle">
+  <h2 id="debugTitle">调试跳转</h2>
+  <p>直接试玩指定段落，不影响正式存档。</p>
+  <form>
+    <label for="debugScene">选择场景</label>
+    <select id="debugScene" autofocus></select>
+    <button type="submit">跳转</button><button type="button" id="closeDebug">取消</button>
+  </form>
 </dialog>
-<audio id="door-music" preload="auto" src="assets/梶浦由記%20-%20M01.flac"></audio>
-<dialog id="memory" class="memory" aria-label="回忆：家门外" tabindex="-1">
-  <div class="memory-view">
-    <canvas id="hall" width="240" height="144" role="img" aria-label="安静的走廊，门底漏出一点灯光"></canvas>
-    <div class="memory-shade" aria-hidden="true"></div>
-    <button id="push" type="button" class="memory-action" aria-keyshortcuts="Enter" hidden><kbd aria-hidden="true">Enter</kbd>推门</button>
-    <p id="memory-dialogue" class="memory-dialogue" role="status" hidden></p>
-    <div id="memory-controls" class="memory-controls"></div>
-    <button id="memory-skip" type="button" class="memory-skip" hidden>离开回忆</button>
-  </div>
+<dialog id="file" aria-labelledby="fileTitle">
+  <header data-copy="clinic.institute"><span data-copy="clinic.ward"></span></header>
+  <h2 id="fileTitle" data-copy="clinic.fileTitle"></h2>
+  <dl>
+    <dt data-copy="clinic.visitDate"></dt><dd data-copy="clinic.today"></dd>
+    <dt data-copy="clinic.doctor"></dt><dd data-copy="clinic.onDuty"></dd>
+    <dt data-copy="clinic.replay"></dt><dd data-copy="clinic.rain"></dd>
+    <dt data-copy="clinic.partner"></dt><dd data-copy="clinic.lin"></dd>
+    <dt data-copy="clinic.died"></dt><dd data-copy="clinic.deathDate"></dd>
+    <dt data-copy="clinic.treatmentLabel"></dt><dd data-copy="clinic.rebuild"></dd>
+    <dt data-copy="clinic.next"></dt><dd data-copy="clinic.firstMeeting"></dd>
+  </dl>
+  <footer><span data-copy="clinic.patient"></span><button id="putBack" autofocus data-copy="clinic.close"></button></footer>
 </dialog>
-<script>
-"use strict";
-
-const room = document.querySelector("#room");
-function pixelBrush(canvas){
-const g = canvas.getContext("2d");
-const rect = (color,x,y,w,h) => { g.fillStyle=color; g.fillRect(x,y,w,h); };
-function poly(color,...p){
-  g.fillStyle=color;
-  const ys=p.filter((_,i)=>i%2);
-  for(let y=Math.min(...ys);y<Math.max(...ys);y++){
-    const xs=[];
-    for(let i=0;i<p.length;i+=2){
-      const j=(i+2)%p.length,a=p[i+1],b=p[j+1];
-      if((y+.5>=a&&y+.5<b)||(y+.5>=b&&y+.5<a))
-        xs.push(p[i]+(y+.5-a)*(p[j]-p[i])/(b-a));
-    }
-    xs.sort((a,b)=>a-b);
-    for(let i=0;i<xs.length;i+=2){
-      const x=Math.round(xs[i]);
-      g.fillRect(x,y,Math.round(xs[i+1])-x,1);
-    }
-  }
-}
-return {rect,poly};
-}
-function drawRoom(){
-  const {rect,poly} = pixelBrush(room);
-  rect("#26354a",0,0,240,176);
-  poly("#1d2839",204,0,240,11,240,130,204,110);
-  poly("#182337",0,121,204,109,240,127,240,176,0,176);
-  poly("#293950",16,125,192,113,235,176,0,176);
-  poly("#233148",45,123,180,114,211,176,17,176);
-  poly("#2e425a",81,120,145,117,173,176,55,176);
-  poly("#1c293e",0,148,240,133,240,134,0,150);
-  poly("#1c293e",0,165,240,147,240,148,0,167);
-
-  rect("#141e2d",25,14,178,89);
-  rect("#42566a",28,17,172,82);
-  rect("#111b2b",32,20,164,75);
-  rect("#2b4056",35,23,158,69);
-  rect("#314b65",35,44,158,48);
-  rect("#3b536d",35,63,158,29);
-  rect("#475d73",35,76,158,16);
-  for(let i=0;i<26;i++){
-    const x=35+i*6,w=Math.min(4+(i*7)%6,193-x),h=3+(i*17+i*i*3)%23;
-    rect(i%3?"#33465e":"#27394f",x,92-h,w,h);
-    for(let k=0;k<3;k++){
-      const y=93-h+((i*9+k*7)%h);
-      if(y<91&&(i+k)%3) rect((i+k)%7?"#6e8498":"#ab9885",x+(i+k*3)%w,y,1,1);
-    }
-  }
-  for(let i=0;i<32;i++)
-    rect(i%6?"#5b7289":"#8598a9",36+(i*37)%155,25+(i*23)%59,i%9?1:2,1);
-  for(const x of [85,140]){
-    rect("#65778a",x,23,2,69);rect("#253549",x+2,23,2,69);
-  }
-  rect("#586f85",35,60,158,1);rect("#25364b",35,61,158,2);
-  rect("#778a9e",25,96,178,2);rect("#33455b",25,98,178,4);
-  rect("#394c62",214,58,12,15);rect("#131e2e",215,59,10,9);
-  rect("#8196a1",217,61,5,1);rect("#688394",217,64,7,1);
-  rect("#9db4ab",222,70,1,1);rect("#182436",220,73,1,36);
-
-  function chair(x,y,back){
-    poly("#182437",x-7,y+30,x+10,y+24,x+37,y+26,x+30,y+34,x+4,y+36);
-    for(const [dx,dy,h] of [[3,10,20],[21,10,17],[9,16,18],[26,13,17]]){
-      rect("#121b2a",x+dx-1,y+dy,3,h);
-      rect("#506378",x+dx,y+dy,1,h-2);
-    }
-    poly("#5b7189",x,y+7,x+18,y+2,x+28,y+9,x+8,y+16);
-    poly("#293b53",x,y+9,x+8,y+16,x+28,y+10,x+28,y+13,x+8,y+19,x,y+12);
-    poly("#233045",x+back,y-13,x+back+4,y-14,x+back+7,y+8,x+back+3,y+11);
-    poly("#435970",x+back-2,y-13,x+back+13,y-17,x+back+17,y-10,x+back+1,y-5);
-    poly("#61778c",x+back-2,y-13,x+back+13,y-17,x+back+13,y-15,x+back-2,y-11);
-  }
-  chair(53,126,0);chair(157,123,11);
-  poly("#182337",101,148,114,143,128,145,127,149,113,152);
-  rect("#52677e",113,124,2,21);rect("#1a2739",115,124,2,22);
-  poly("#5c7086",96,120,111,114,134,116,136,120,121,126,97,124);
-  poly("#28394f",96,121,121,124,136,119,135,123,121,128,96,125);
-  rect("#b3bfca",115,111,6,8);rect("#738599",120,112,2,5);
-  rect("#d5dce2",116,111,4,1);
-}
-drawRoom();
-
-const portrait = document.querySelector("#portrait");
-function drawDoctor(){
-  const {rect,poly} = pixelBrush(portrait);
-  rect("#1b2d37",0,0,64,72);
-  rect("#263e46",3,3,58,65);
-  for(let y=7;y<69;y+=4) rect("#2a4249",4,y,56,1);
-  rect("#88a7a2",5,5,6,1);rect("#88a7a2",5,5,1,6);
-  rect("#88a7a2",53,5,6,1);rect("#88a7a2",58,5,1,6);
-  poly("#121f2b",7,72,9,61,16,54,24,52,41,52,51,56,58,65,60,72);
-  poly("#9fbdbe",8,72,11,62,16,57,24,54,40,54,50,58,56,65,58,72);
-  poly("#638786",40,54,50,58,56,65,58,72,45,72);
-  poly("#c4d6d0",13,62,18,57,25,54,28,60,21,66,18,63,16,72,10,72);
-  poly("#a3c0ba",38,55,47,57,48,63,44,62,43,70,37,60);
-  poly("#304b52",25,53,39,53,39,60,35,72,29,72,24,60);
-  poly("#b68b7f",28,45,36,44,39,54,35,58,29,58,25,54);
-  poly("#dab39f",28,47,32,48,34,56,29,57,26,54);
-  poly("#192831",17,21,19,14,26,9,37,9,44,13,49,20,49,34,45,40,40,47,21,47,16,42,14,36);
-  poly("#647f87",17,23,20,15,27,11,38,11,44,15,47,22,44,32,38,30,24,29,16,35);
-  poly("#b1c0be",18,23,21,16,27,12,37,12,42,15,35,15,28,20,25,25,19,30);
-  poly("#869e9e",28,18,37,14,43,16,46,20,46,25,41,22,35,23,29,26,23,27);
-  poly("#dfbaa7",20,29,26,29,33,25,40,24,43,28,44,39,41,45,35,50,29,50,23,46,20,42,18,36);
-  poly("#bc9187",40,25,44,28,45,37,42,44,36,50,29,50,26,47,33,47,38,44,41,38);
-  poly("#e8c5b0",24,31,30,29,36,27,39,28,37,32,31,35,26,41,22,36);
-  rect("#5c6c6c",23,32,6,1);rect("#5c6c6c",35,32,6,1);
-  rect("#33474c",24,35,4,2);rect("#33474c",36,35,4,2);
-  rect("#8eaca4",25,35,1,1);rect("#8eaca4",37,35,1,1);
-  rect("#a78177",30,40,3,1);rect("#926761",29,44,6,1);rect("#deb1a3",30,45,4,1);
-  rect("#a0b1af",44,30,4,9);rect("#253b44",46,31,3,8);
-  rect("#97cfc2",47,34,2,2);rect("#587979",44,39,2,4);rect("#91a6a2",41,43,4,1);
-  rect("#46696d",17,66,7,4);rect("#c2dacb",18,67,2,2);rect("#8fb4ae",21,67,2,1);
-}
-drawDoctor();
-
-const connect = document.querySelector("#connect");
-const terminal = document.querySelector("#terminal");
-const title = document.querySelector("#terminal-title");
-const output = document.querySelector("#output");
-const start = document.querySelector("#start");
-const confirmIdentity = document.querySelector("#confirm");
-const denyIdentity = document.querySelector("#deny");
-const archive = document.querySelector("#archive");
-const leave = document.querySelector("#leave");
-const controls = [start, confirmIdentity, denyIdentity, archive, leave];
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-const lines = [
-  "患者编号：0471",
-  "关联个体：0192",
-  "原始个体状态：确认终止",
-  "持续依恋记录：2,191 天",
-  "本次安排：首次重建会面"
-];
-let playback = 0;
-
-async function typeLines(messages, id){
-  const rows = messages.map(() => document.createElement("div"));
-  const active = () => terminal.open && id === playback;
-  output.setAttribute("aria-busy","true");
-  output.replaceChildren(...rows);
-  for(const [i,message] of messages.entries()){
-    const row = rows[i];
-    if(!active()) return false;
-    if(motion.matches){row.textContent=message;continue;}
-    for(const char of message){
-      if(!active()) return false;
-      row.textContent+=char;
-      await pause(/[：，。]/.test(char)?65:31);
-    }
-    if(i<messages.length-1) await pause(185);
-  }
-  if(!active()) return false;
-  output.setAttribute("aria-busy","false");
-  return true;
-}
-
-const doctor = "值班 AI 医生 · 许";
-
-connect.addEventListener("click",()=>{
-  if(terminal.open) return;
-  terminal.showModal();
-  speak("doctor",doctor,[
-    "晚上好。我是许，今晚由我接诊。请问，您是 0471 本人吗？"
-  ],confirmIdentity,denyIdentity);
-});
-
-terminal.addEventListener("close",()=>{
-  if(!terminal.open) connect.focus();
-});
-
-async function speak(mode, speaker, messages, ...replies){
-  controls.forEach(button => { button.hidden=true; });
-  terminal.dataset.mode=mode;
-  portrait.hidden=mode!=="doctor";
-  title.textContent=speaker;
-  terminal.scrollTop=0;
-  title.focus({preventScroll:true});
-  if(await typeLines(messages,++playback)){
-    replies.forEach(button => { button.hidden=false; });
-  }
-}
-
-confirmIdentity.addEventListener("click",()=>{
-  speak("doctor",doctor,[
-    "谢谢。关于您的伴侣，我想先说清楚一件事。她已经去世了。今晚的治疗不会改变这件事。",
-    "我们用她留下的记忆和人格记录做了一次重建。她认得您，也记得你们一起生活过。",
-    "但对她来说，你们已经有一阵子没见了。",
-    "我把您的病历调出来。准备好了，再开始。"
-  ],archive);
-});
-
-denyIdentity.addEventListener("click",()=>{
-  speak("doctor",doctor,[
-    "明白。那我不打开这份病历。您可以先退出。"
-  ],leave);
-});
-
-leave.addEventListener("click",()=>terminal.close());
-
-archive.addEventListener("click",()=>{
-  speak("archive","患者档案",lines,start);
-});
-
-const memory = document.querySelector("#memory");
-const hall = document.querySelector("#hall");
-const doorMusic = document.querySelector("#door-music");
-let musicFadeFrame = 0;
-
-function playDoorMusic(){
-  cancelAnimationFrame(musicFadeFrame);
-  musicFadeFrame=0;
-  doorMusic.volume=1;
-  doorMusic.currentTime=0;
-  doorMusic.play().catch(()=>{}); // An audio failure should not interrupt the scene.
-}
-
-function fadeDoorMusic(){
-  if(doorMusic.paused || musicFadeFrame) return;
-  const start=performance.now(), volume=doorMusic.volume;
-  function frame(now){
-    const progress=Math.max(0,Math.min(1,(now-start)/750));
-    doorMusic.volume=volume*(1-progress)**2;
-    if(progress<1) musicFadeFrame=requestAnimationFrame(frame);
-    else {
-      musicFadeFrame=0;
-      doorMusic.pause();
-      doorMusic.currentTime=0;
-    }
-  }
-  musicFadeFrame=requestAnimationFrame(frame);
-}
-const push = document.querySelector("#push");
-const memoryLine = document.querySelector("#memory-dialogue");
-const memoryControls = document.querySelector("#memory-controls");
-const memorySkip = document.querySelector("#memory-skip");
-let memoryRun = 0;
-
-// All door poses and light shapes use the same integer pixel grid.
-function drawHall(amount=0, handle=0){
-  const {rect,poly} = pixelBrush(hall);
-  rect("#262027",0,0,240,144);
-  poly("#30242b",0,0,87,17,87,101,0,127);
-  poly("#34262c",153,17,240,0,240,126,153,101);
-  poly("#231c25",0,126,87,101,153,101,240,126,240,144,0,144);
-  poly("#1e1922",0,131,87,104,153,104,240,130,240,144,0,144);
-  for(let i=0;i<4;i++){
-    const y=109+i*(i+2);
-    rect("#38282e",0,y,240,1);
-  }
-  poly("#392930",0,124,87,98,87,101,0,129);
-  poly("#3a2a30",153,98,240,124,240,129,153,101);
-  rect("#17141c",92,17,56,88);
-  rect("#67463f",94,19,51,86);
-  rect("#865b4b",94,19,51,2);
-  rect("#38272a",96,22,47,82);
-  rect("#564141",155,54,8,11);
-  rect("#8b6a60",157,56,3,5);
-  if(amount>0){
-    const w=Math.round(19*amount);
-    poly("#77503b",141-w,102,143,102,146+54*amount,144,138-31*amount,144);
-    poly("#b47a50",141-w,103,143,103,146+40*amount,144,140-17*amount,144);
-    poly("#de9f6a",142-w,104,143,104,143+25*amount,144,141-9*amount,144);
-  }
-  rect("#dc995e",98,101,44,2);
-  rect("#ffd395",99,101,43,1);
-  rect("#d59861",141,24,1,77);
-  if(amount>0){
-    rect("#ad6a48",120,24,22,77);
-    rect("#ca8b5d",121,26,21,74);
-    rect("#f4c18a",130,27,12,72);
-    rect("#ecb57a",136,33,6,63);
-    rect("#d79b69",124,94,18,6);
-    rect("#ffcc91",123,100,19,2);
-  }
-  const edge = 141-Math.round(19*amount);
-  const dy = Math.round(6*amount);
-  poly("#492f32",98,23,edge,23+dy,edge,101-dy,98,101);
-  poly("#724f46",98,23,edge,23+dy,edge,25+dy,98,25);
-  poly("#5b3a38",101,28,edge-3,28+dy,edge-3,96-dy,101,97);
-  poly("#4b3033",104,32,edge-6,32+dy,edge-6,64,104,63);
-  poly("#4b3033",104,68,edge-6,69,edge-6,91-dy,104,92);
-  rect("#38262a",edge-6,63,4,8);
-  rect("#ba8d6c",edge-6,65,5,2);
-  rect("#e0b387",edge-5,65,3,1);
-  if(handle>0) rect("#ba8d6c",edge-2,66,1,Math.round(handle*3));
-  poly("#31222a",20,101,49,95,69,101,66,105,24,111,20,108);
-  poly("#48323a",19,100,48,94,69,100,42,106,19,107);
-  rect("#2b2028",24,108,3,24);rect("#2b2028",63,104,3,19);
-  rect("#705153",36,91,6,8);rect("#926e64",37,90,4,1);
-  rect("#543d45",48,92,6,7);rect("#80636a",49,91,4,1);
-}
-
-async function enterMemory(ticket){
-  const run=++memoryRun;
-  drawHall();
-  hall.setAttribute("aria-label","安静的走廊，门底漏出一点灯光");
-  push.hidden=true;
-  memoryLine.hidden=true;
-  memoryLine.textContent="";
-  memoryLine.removeAttribute("aria-busy");
-  memoryControls.replaceChildren();
-  memorySkip.hidden=true;
-  memory.dataset.phase="black";
-  memory.showModal();
-  memory.focus();
-  if(!motion.matches) await pause(480);
-  if(!memory.open || run!==memoryRun || ticket!==playback) return;
-  memory.dataset.phase="door";
-  if(!motion.matches) await pause(350);
-  if(memory.open && run===memoryRun && memory.dataset.phase==="door"){
-    push.hidden=false;
-    memorySkip.hidden=false;
-    push.focus();
-  }
-}
-
-function animateDoor(run){
-  if(motion.matches){drawHall(1,1);return Promise.resolve(true);}
-  return new Promise(resolve=>{
-    let begin;
-    function frame(now){
-      if(!memory.open || memoryRun!==run){resolve(false);return;}
-      begin ??= now;
-      const t=Math.min(1,(now-begin)/530);
-      const swing=Math.max(0,(t-.18)/.82);
-      drawHall(1-(1-swing)**2,Math.min(1,t/.18));
-      if(t<1) requestAnimationFrame(frame);
-      else resolve(true);
-    }
-    requestAnimationFrame(frame);
-  });
-}
-
-function drawHome(shot="table", cup="hers", tick=0){
-  const {rect,poly}=pixelBrush(hall);
-  const close=shot==="seated";
-  const shift=close?-7:0, low=close?7:0;
-  rect("#382831",0,0,240,144);
-  poly("#483138",25,0,210,0,210,94,25,94);
-  poly("#241c29",0,0,25,9,25,95,0,112);
-  poly("#2f222a",210,7,240,0,240,109,210,94);
-  poly("#644335",25,95,210,95,240,109,240,144,0,144,0,112);
-  poly("#4c3331",0,119,240,110,240,112,0,121);
-  poly("#523630",0,136,240,124,240,126,0,137);
-  rect("#57393b",25,91,185,4);
-  rect("#281f2e",64,14,105,59);rect("#78544d",65,15,103,55);
-  rect("#202639",68,19,97,47);rect("#293348",68,42,97,24);
-  for(let i=0;i<17;i++){
-    const x=68+i*5, height=5+(i*13)%16;
-    rect(i%3?"#262739":"#303244",x,66-height,4+i%3,height);
-    if(i%3)rect("#8a746c",x+1,65-height+(i*3)%height,1,1);
-  }
-  rect("#584455",114,18,2,48);rect("#57414a",65,68,103,3);
-  poly("#46303c",64,14,82,14,78,61,82,73,62,73);
-  poly("#64424a",154,15,170,14,171,73,153,73,157,59);
-  // Lamp, pool of light and her silhouette across the table.
-  poly("#80523f",105,48,142,48,177,112,60,112);
-  poly("#996447",110,49,138,49,165,107,77,107);
-  rect("#513738",123,0,2,28);
-  poly("#b77b55",115,27,132,27,141,44,105,44);
-  rect("#d59a65",106,44,34,3);rect("#f5c690",109,46,28,2);
-  const x=131+shift,y=66+low;
-  rect("#3b2831",x+5,y+6,23,34);rect("#8d5b44",x+23,y+12,2,22);
-  poly("#84554d",x-15,y+12,x-8,y+4,x+7,y+3,x+15,y+14,x+19,y+29,x-19,y+29);
-  poly("#a56e59",x-16,y+13,x-9,y+6,x-6,y+13,x-10,y+21,x-19,y+23);
-  poly("#462b33",x-11,y-20,x-7,y-26,x+5,y-27,x+13,y-20,x+15,y+3,x+7,y+8,x-11,y+6,x-14,y-1);
-  poly("#6f4842",x-10,y-20,x-7,y-23,x+5,y-24,x+11,y-19,x+7,y-18,x-4,y-19,x-11,y-12);
-  rect("#ae765f",x-3,y,6,9);
-  poly("#d4a187",x-9,y-12,x-4,y-17,x+6,y-16,x+9,y-10,x+8,y-2,x+4,y+3,x-4,y+2,x-9,y-4);
-  poly("#a36d62",x+6,y-15,x+10,y-11,x+9,y-1,x+4,y+3,x-3,y+2,x+3,y-2);
-  rect("#50343c",x-6,y-8,2,1);rect("#50343c",x+2,y-8,2,1);rect("#8d564d",x-3,y-2,3,1);
-  const table=close?95:102;
-  poly("#8b5945",87,table-11,152,table-11,180,table+14,60,table+14);
-  poly("#a66e50",89,table-11,150,table-11,176,table+10,64,table+10);
-  poly("#3d292e",60,table+14,180,table+14,180,table+18,60,table+18);
-  rect("#483032",66,table+18,4,23);rect("#483032",171,table+18,4,23);
-  const mug=(mx,my,color,lit)=>{
-    rect("#58403c",mx-2,my+7,13,2);rect(color,mx,my,7,8);
-    rect(lit,mx,my,7,1);rect(color,mx+7,my+2,3,4);rect("#a66e50",mx+7,my+3,2,2);
-  };
-  mug(139,table-8,"#aa826c","#d6a586");
-  const cx=cup==="hers"?125:cup==="offered"?110:101;
-  mug(cx,cup==="hers"?table-7:table+1,"#7e9190","#c0bbb0");
-  if(tick%4!==3){
-    rect("#c9a88a",cx+2+(tick%3),table-4-(tick%4),1,2);
-    rect("#d1af90",cx+3+(tick%2),table-8-(tick%3),1,2);
-  }
-}
-
-let steamTimer=0;
-const activeMemory=run=>memory.open && memoryRun===run && memory.dataset.phase!=="return";
-function homeShot(shot,cup){
-  clearInterval(steamTimer);
-  hall.setAttribute("aria-label","一盏吊灯下，她坐在餐桌对面，桌上有两只杯子");
-  let tick=0;
-  drawHome(shot,cup,tick);
-  if(!motion.matches) steamTimer=setInterval(()=>drawHome(shot,cup,++tick),420);
-}
-
-let advanceMemoryText=null;
-
-function subtitleWait(ms){
-  if(ms<=0) return Promise.resolve(false);
-  return new Promise(resolve=>{
-    const finish=advanced=>{
-      clearTimeout(timer);
-      if(advanceMemoryText===advance) advanceMemoryText=null;
-      resolve(advanced);
-    };
-    const advance=()=>finish(true);
-    const timer=setTimeout(()=>finish(false),ms);
-    advanceMemoryText=advance;
-  });
-}
-
-memory.addEventListener("click",event=>{
-  if(event.button!==0 || event.target.closest("button")) return;
-  advanceMemoryText?.();
-});
-
-async function showMemorySubtitle(run,text,speaker){
-  memoryLine.dataset.speaker=speaker;
-  memoryLine.hidden=!text;
-  memoryLine.textContent="";
-  if(!text || motion.matches){memoryLine.textContent=text;return;}
-  memoryLine.setAttribute("aria-busy","true");
-  const characters=Array.from(text);
-  for(let i=0;i<characters.length;i++){
-    if(!activeMemory(run)) return;
-    memoryLine.textContent+=characters[i];
-    if(i<characters.length-1 && await subtitleWait(/[，。？！]/.test(characters[i])?58:24)){
-      if(activeMemory(run)) memoryLine.textContent=text;
-      break;
-    }
-  }
-  memoryLine.removeAttribute("aria-busy");
-}
-
-// Let the music carry the unhurried version. A click first completes the
-// current line, then advances the next cue without triggering any choices.
-async function memoryBeat(run, cues, buttons, hold=0){
-  let started=performance.now(), jumpSilence=false;
-  for(const [at,text,speaker="她"] of cues){
-    const jumped=jumpSilence || await subtitleWait(at-(performance.now()-started));
-    if(!activeMemory(run)) return;
-    if(jumped && !text){
-      jumpSilence=true;
-      continue;
-    }
-    jumpSilence=false;
-    if(jumped) started=performance.now()-at;
-    await showMemorySubtitle(run,text,speaker);
-    if(!activeMemory(run)) return;
-  }
-  if(!jumpSilence && hold>0) await subtitleWait(hold);
-  if(!activeMemory(run)) return;
-  const choices=buttons.map(([label,action])=>{
-    const button=document.createElement("button");
-    button.type="button";
-    button.textContent=label;
-    button.addEventListener("click",()=>{
-      if(!activeMemory(run)) return;
-      memoryControls.replaceChildren();
-      memory.focus();
-      action(run);
-    });
-    return button;
-  });
-  memoryControls.replaceChildren(...choices);
-  choices[0]?.focus();
-}
-
-async function stepInside(run){
-  memoryLine.hidden=true;
-  memory.dataset.phase="inside-cut";
-  if(!motion.matches) await pause(330);
-  if(!activeMemory(run)) return;
-  homeShot("table","hers");
-  memory.dataset.phase="scene";
-  memoryBeat(run,[
-    [2400,"「你晚了二十七分钟。」"],
-    [6500,"「你还数了？」","你"],
-    [9700,"「没数。看了三次表。」"],
-    [14200,"「你那只杯子我洗了。放回去的时候，还是拿错了。」"],
-    [20700,"「算了，先喝口水。」"]
-  ],[["接过杯子",takeCup]],3600);
-}
-
-function takeCup(run){
-  homeShot("table","taken");
-  memoryBeat(run,[
-    [0,"「有点烫。握这边。」"],
-    [4200,"「今天过得怎么样？」"],
-    [9400,"「还行。」","你"],
-    [12500,"「你每次说‘还行’，都不脱外套。」"],
-    [17900,"「不用说。你先坐。」"],
-    [22400,""]
-  ],[["坐到她对面",sitAcross]],3500);
-}
-
-function sitAcross(run){
-  homeShot("seated","taken");
-  memoryBeat(run,[
-    [0,""],
-    [4700,"「我今天把门口的灯换了。原来那只一直闪。」"],
-    [10500,"「你不是嫌它太亮吗？」","你"],
-    [15400,"「是有点。可关了以后，我听见楼道里有脚步，还得起来看是不是你。」"],
-    [22400,""],
-    [27400,"「你刚才没说话。我是不是问得太快了？」"]
-  ],[["再坐一会儿",stayTogether],["我想先停一下",pauseTogether]],4300);
-}
-
-function stayTogether(run){
-  memoryBeat(run,[
-    [0,"「好。那我先不问了。」"],
-    [5600,""],
-    [13000,"「灯先不关。你喝完再说。」"],
-    [19100,""]
-  ],[["回到会话",returnFromMemory]],1700);
-}
-
-function pauseTogether(run){
-  memoryBeat(run,[
-    [0,"「好。那我先不说了。」"],
-    [5500,""],
-    [10800,"「杯子放着就行。灯我给你留着。」"],
-    [15800,""]
-  ],[["回到会话",returnFromMemory]],1600);
-}
-
-push.addEventListener("click",async()=>{
-  if(!memory.open || memory.dataset.phase!=="door") return;
-  const run=memoryRun;
-  memory.dataset.phase="opening";
-  playDoorMusic();
-  push.hidden=true;
-  memory.focus();
-  if(!await animateDoor(run) || !activeMemory(run)) return;
-  hall.setAttribute("aria-label","门开了一条缝，暖光落进走廊");
-  memory.dataset.phase="scene";
-  memoryBeat(run,[
-    [850,"「你回来啦。鞋先别踩进来，地刚拖的。」"],
-    [6300,"「……你怎么还站那儿？拖鞋在我这边。」"],
-    [11100,"「给你倒了水。进来吧。」"]
-  ],[["进屋",stepInside]],3500);
-});
-
-async function returnFromMemory(run){
-  if(!activeMemory(run)) return;
-  memoryControls.replaceChildren();
-  memorySkip.hidden=true;
-  memory.dataset.phase="return";
-  advanceMemoryText?.();
-  clearInterval(steamTimer);
-  fadeDoorMusic();
-  if(!motion.matches) await pause(280);
-  if(memory.open && run===memoryRun) memory.close();
-}
-memorySkip.addEventListener("click",()=>returnFromMemory(memoryRun));
-memory.addEventListener("keydown",event=>{
-  if(event.repeat && (event.key==="Enter" || event.key===" ")){
-    event.preventDefault();
-    return;
-  }
-  if(event.key==="Enter" && memory.dataset.phase==="door" && !push.hidden && event.target!==memorySkip){
-    event.preventDefault();
-    push.click();
-  }
-});
-memory.addEventListener("close",async()=>{
-  if(memory.open) return;
-  ++memoryRun;
-  advanceMemoryText?.();
-  clearInterval(steamTimer);
-  fadeDoorMusic();
-  if(!terminal.open) return;
-  title.focus();
-  const ticket=++playback;
-  if(!motion.matches) await pause(850);
-  if(!terminal.open || ticket!==playback) return;
-  speak("doctor",doctor,["您刚才停了一会儿。","这次会面可以先到这里。"],leave);
-});
-
-start.addEventListener("click",async()=>{
-  const playing=speak("treatment","初次治疗",[
-    "人格重建实例 #001。连接完成。",
-    "「你回来啦。今天过得怎么样？」"
-  ]);
-  const ticket=playback;
-  await playing;
-  if(!motion.matches) await pause(440);
-  if(terminal.open && ticket===playback && !memory.open) enterMemory(ticket);
-});
-</script>
+<dialog id="records" class="sheet" aria-labelledby="archiveTitle">
+  <header data-copy="memory.archive"><span data-copy="memory.instance"></span></header>
+  <h2 id="archiveTitle" data-copy="memory.title"><small data-copy="memory.scoreLabel"><b id="score"></b></small></h2>
+  <div class="comparison">
+    <div>
+      <h3><span id="version"></span><span id="place"></span></h3>
+      <canvas id="preview" width="216" height="110" aria-hidden="true"></canvas>
+      <p id="detail" aria-live="polite"></p>
+    </div>
+    <div id="traits"></div>
+  </div>
+  <dl id="accuracy">
+    <dt data-copy="memory.integrity"></dt><dd data-copy="memory.full"></dd>
+    <dt data-copy="memory.structure"></dt><dd data-copy="memory.fullStructure"></dd>
+    <dt data-copy="memory.accuracy"></dt><dd data-copy="memory.fullAccuracy"></dd>
+  </dl>
+  <div id="recordNote" aria-live="polite"></div>
+  <div id="keepsakes"></div>
+  <p id="halfLine" aria-live="polite"></p>
+  <footer>
+    <span id="recordHint"></span>
+    <div id="recordActions"></div>
+    <button id="closeRecords" autofocus data-copy="memory.close"></button>
+  </footer>
+</dialog>
+<dialog id="review" class="sheet" aria-labelledby="reviewTitle">
+  <header data-copy="reunion.institute"><span data-copy="reunion.privateHeader"></span></header>
+  <h2 id="reviewTitle"></h2>
+  <section id="checkScene">
+    <div id="categories"></div>
+    <div id="wipe">
+      <canvas id="evidence" width="288" height="140" aria-hidden="true"></canvas>
+      <span data-copy="reunion.past"></span><span data-copy="reunion.current"></span>
+      <input type="range" id="split" aria-label="拖动分界线对比两份记录" min="0" max="100" value="50">
+    </div>
+    <div id="observation"></div>
+  </section>
+  <div id="matches"></div>
+  <section id="otherProfiles" hidden>
+    <h3 data-copy="reunion.profiles"></h3>
+    <dl><dt data-copy="reunion.available"></dt><dd data-copy="reunion.number"></dd>
+      <dt data-copy="reunion.happiness"></dt><dd data-copy="reunion.greater"></dd></dl>
+  </section>
+  <section id="patient" hidden>
+    <label for="statement" data-copy="reunion.prompt"></label>
+    <textarea id="statement" rows="4" autocomplete="off"></textarea>
+    <div id="signed" hidden data-tail="reunion.basis"><small data-copy="reunion.statement"></small><p id="verbatim"></p></div>
+  </section>
+  <div id="conclusions" aria-live="polite"></div>
+  <footer id="reviewActions"></footer>
+</dialog>
+<dialog id="historyFile" class="sheet" aria-labelledby="pastTitle">
+  <header><span id="pastMode"></span><span id="pastDate"></span></header>
+  <h2 id="pastTitle"></h2>
+  <section id="pastBody"></section>
+  <footer id="pastActions"></footer>
+</dialog>
+<dialog id="rest">
+  <h2 id="pauseTitle">雨还在下。</h2>
+  <p id="controls">点亮着灯的楼门回家，点楼梯上楼。也可以用方向键或 WASD 走动，按 E 互动。</p>
+  <p>点画面或对白推进一句。按住 Ctrl 连续快进，松开恢复原速。</p>
+  <p>在窄屏上，可左右拖动画面看房间另一边。</p>
+  <p id="roomTip">点窗外看看雨，或点沙发左边坐一会儿。想起来时，点地面就好。</p>
+  <div class="pauseMenu">
+    <button id="resume">继续</button><button id="toTitle">返回标题</button>
+    <button id="saveGame">保存游戏</button><button id="loadGame">读取存档</button>
+    <button id="restart">重新开始</button><button id="showLog">运行日志</button>
+  </div>
+  <p id="saveStatus" role="status"></p>
+</dialog>
+<dialog id="saves" aria-labelledby="slotTitle">
+  <h2 id="slotTitle"></h2>
+  <div id="slots"></div>
+  <p id="slotHelp"></p>
+  <button id="closeSaves">返回</button>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmText">
+  <h2 id="confirmText"></h2>
+  <p id="confirmInfo"></p>
+  <button id="cancel" autofocus>取消</button><button id="proceed"></button>
+</dialog>
+<dialog id="runtimeLog" aria-labelledby="logTitle">
+  <header><h2 id="logTitle">运行日志</h2><button id="closeLog" autofocus>返回</button></header>
+  <small id="logInfo"></small>
+  <textarea id="logText" readonly spellcheck="false" aria-label="最近的运行记录"></textarea>
+  <footer>
+    <button id="copyLog">复制日志</button><button id="downloadLog">下载日志</button>
+    <button id="clearLog">清空</button>
+  </footer>
+  <small id="logStatus" role="status"></small>
+</dialog>
+<script src="rain/log.js"></script>
+<script src="story/01_home.js"></script>
+<script src="story/02_room.js"></script>
+<script src="story/03_clinic.js"></script>
+<script src="story/04_meeting.js"></script>
+<script src="story/05_memories.js"></script>
+<script src="story/06_reunion.js"></script>
+<script src="story/07_history.js"></script>
+<script src="story/endings/A.js"></script>
+<script src="story/endings/B.js"></script>
+<script src="story/endings/C.js"></script>
+<script src="story/endings/D.js"></script>
+<script src="rain/story.js"></script>
+<script src="rain/sound.js"></script>
+<script src="rain/lin.js"></script>
+<script src="rain/home.js"></script>
+<script src="rain/memories.js"></script>
+<script src="rain/records.js"></script>
+<script src="rain/review.js"></script>
+<script src="rain/past.js"></script>
+<script src="rain/reunion.js"></script>
+<script src="rain/meeting.js"></script>
+<script src="rain/clinic.js"></script>
+<script src="rain/foyer.js"></script>
+<script src="rain/debug.js"></script>
+<script src="rain/session.js"></script>
+<script src="rain/night.js"></script>
 </body>
 </html>

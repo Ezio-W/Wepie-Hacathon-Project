@@ -1,4 +1,12 @@
 星期五，雨  /  角色美术
+小猫 / Kitten — kitten.png
+"[LPC] Cats and Dogs" by bluecarrot16, used under OGA-BY 3.0.
+https://opengameart.org/content/lpc-cats-and-dogs
+https://static.opengameart.org/OGA-BY-3.0.txt
+Repacked, recolored with ginger patches, adjusted eyes, added tail, blink
+and meow frames. 橘白花色、眼睛、摇尾、眨眼和叫声动作由本项目调整。
+
+人物 / Human characters — lpc.png
 Universal LPC Spritesheet Character Generator — Liberated Pixel Cup
 https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/
 
