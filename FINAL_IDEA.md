@@ -48,8 +48,8 @@
 整个屏幕是一个极其干净、克制的医疗系统。
 
 ~~~text
-HUMAN CONTINUITY INSTITUTE
-人类连续性研究所
+SIGMUND INSTITUTE
+Sigmund研究所
 ────────────────────────────────────
 
 患者编号                0471

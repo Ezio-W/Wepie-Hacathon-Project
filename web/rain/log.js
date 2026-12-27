@@ -31,6 +31,7 @@ const runLog=(()=>{
     try{
       if(type!=='错误'&&typeof session!=='undefined'&&session.restoring)return;
       where=context();
+      if(typeof session!=='undefined'&&session.heroName)detail=detail.replaceAll(session.heroName,'〈主角名〉');
       if(typeof game!=='undefined'&&game?.name)detail=detail.replaceAll(game.name,'〈猫名〉');
     }catch{} // A startup error may precede the game's global bindings.
     const time=new Date().toISOString().slice(11,23);
@@ -44,7 +45,7 @@ const runLog=(()=>{
     try{
       text=String(err?.stack||err?.message||err||'').split('\n').slice(0,7).join('\n');
       text=text.replace(/(?:file|https?):\/\/[^\s)]*\//g,'');
-      for(const s of [el('nickname').value,el('statement').value,el('verbatim').textContent]){
+      for(const s of [el('heroName').value,el('nickname').value,el('statement').value,el('verbatim').textContent]){
         if(s)text=text.replaceAll(s,'〈已隐藏〉');
       }
     }catch{}
@@ -66,7 +67,7 @@ const runLog=(()=>{
 
   function action(kind,a,b){
     // Allow only game-defined fields. Never log the choice draft or name.
-    if(kind==='aim')return;
+    if(kind==='aim'||kind==='prop'||kind==='trace')return;
     let detail=kind;
     if(kind==='choice'){
       const button=groupButtons(a)[b];

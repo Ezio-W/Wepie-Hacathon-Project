@@ -595,10 +595,11 @@ BCCDDBC....CBDDCCB
 
 def person(lin, heading, frame, *, hairpin=True):
     holding = frame >= 26
+    raised = frame == 38
     if holding:
-        if lin or heading not in (1, 3):
+        if raised and (not lin or heading != 1):
             return Image.new('RGBA', (64,64))
-        frame -= 26
+        frame = 11 if raised else frame - 26
     if 20 <= frame <= 23:
         return sofa_pose(lin, frame)
     tea = frame in (24,25)
@@ -653,7 +654,29 @@ def person(lin, heading, frame, *, hairpin=True):
         elif not tea:
             ink(-6, torso+2, FOLDED[lin])
     elif not view:
-        if holding:
+        if holding and lin:
+            ink(-6, torso+2, """
+.klml..........acb
+.lmnnl........cdddc
+.lmnnk.......Bcdec
+.klmnl......CDBcb
+.klmnnlk..kmDCB
+.jklmmnnnnnmCB
+..jkklmmmmmlk
+...ijjkkkkkj
+""" if not raised else """
+.klml.......mmDBcb
+.lmnnl.....lmnCB
+.lmnnk....lmmmk
+.klmnl...kllml
+.klmnnlklmmlk
+.jklmmnnmmlk
+..jkklmmlkj
+...ijjkkj
+""")
+            if raised:
+                ink(8, torso-1, '.acb\ncdddc\n.cdec')
+        elif holding:
             ink(-6, torso+2, """
 .BCDC
 .CDEDC
@@ -672,6 +695,28 @@ def person(lin, heading, frame, *, hairpin=True):
                 ink(-6+round(stride*i/10), torso+2+i, row+'A' if i<10 else row)
     else:
         for side in (-1,1):
+            if holding and side == (-1 if lin else 1):
+                # The far arm stays bent at the umbrella shaft through the stride.
+                ink(-13 if lin else 5, torso+2, ("""
+.klml...
+.lmnml..
+.lmnmabc
+.klnBced
+.jkmBcdd
+..klDCba
+..jklk..
+...ij...
+""" if lin else """
+.BCDB
+.CDEDC
+.CDEDabc
+.BCDEced
+.BCCEddd
+..BCDcbc
+..ABCCB
+...ABB
+"""), lin)
+                continue
             ink(-10 if side==-1 else 4, torso+2+min(0,stride*side), SLEEVES[lin], side==1)
     if lin and view == 2:
         ink(-10, top+12, LOCKS)
@@ -865,5 +910,5 @@ bcddcciih
 
 if __name__ == '__main__':
     pack('posture.png', 2, 8, 64, posture)
-    pack('friday.png', 8, 37, 64, lambda row, frame: person(row//4, row%4, frame))
+    pack('friday.png', 8, 39, 64, lambda row, frame: person(row//4, row%4, frame))
     pack('marmalade.png', 5, 8, 32, lambda row,f: kitten(row, f if row in (0,3) or f<4 else 1))

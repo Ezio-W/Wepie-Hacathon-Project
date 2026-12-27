@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#12121e">
 <title>星期五，雨 · 不可替代性测试</title>
 <link rel="stylesheet" href="rain/night.css">
+<link rel="stylesheet" href="rain/phone.css">
 </head>
 <body>
 <main id="night">
@@ -18,72 +19,100 @@
     <nav aria-label="主菜单">
       <button id="continue" hidden>继续会话</button>
       <small id="where" hidden></small>
-      <button id="start">开始游戏</button>
+      <button id="start" aria-haspopup="dialog">开始游戏</button>
       <button id="loadTitle" hidden>读取存档</button>
+      <button id="showChapters" hidden aria-haspopup="dialog">章节</button>
       <button id="openDebug" type="button" aria-haspopup="dialog">调试跳转</button>
     </nav>
+    <button id="titleFullscreen" type="button" aria-keyshortcuts="F" hidden>全屏 · F</button>
     <small id="notice" role="status"></small>
   </section>
   <button id="logShortcut" title="运行日志（F2）">运行日志</button>
   <div id="chapter" hidden></div>
+  <button id="actCard" hidden><span></span><strong></strong></button>
   <div id="fastForward" hidden></div>
   <div id="clock"><svg viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12 1 4.1 4.1 0 1 1 0 8M9 13l-2 5m7-5-3 8m7-4-1 3"/></svg>周五<span>22:47</span></div>
   <div id="tools">
+    <button id="toggleFast" class="readerTool" aria-label="快进" aria-pressed="false" title="快进（也可按住 Ctrl）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg><span>快进</span></button>
+    <button id="showTranscript" class="readerTool" aria-label="本幕回看" aria-haspopup="dialog" title="本幕回看（F3）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7l1 2 1-2h7v14h-7l-1 2-1-2H4zM8 8h2m4 0h2M8 12h2m4 0h2"/></svg><span>回看</span></button>
     <button id="sound" aria-label="静音" title="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="fullscreen" type="button" aria-label="全屏" aria-pressed="false" aria-keyshortcuts="F" title="全屏（F）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="collapse" d="M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5"/></svg></button>
     <button id="pause" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
   </div>
-  <div id="voice" role="status" hidden></div>
   <div id="hover" hidden></div>
-  <div id="hint" aria-live="polite"></div>
-  <div id="answers" hidden></div>
-  <div id="reverse" hidden>
-    <label for="waitTime" data-copy="history.waitLabel"><span id="waitState" data-copy="history.removed"></span></label>
-    <input id="waitTime" type="range" min="0" max="100" value="100">
-    <div><button id="originalTime" data-copy="history.original"></button><span data-copy="history.optimized"></span></div>
-  </div>
-  <div id="memoryDate" hidden></div>
-  <section id="report" class="sheet" aria-label="本次重建" hidden>
-    <header data-copy="meeting.institute"><span data-copy="meeting.optimized"></span></header>
-    <h2 data-copy="meeting.instance"><small data-copy="meeting.number"></small></h2>
-    <dl>
-      <dt data-copy="meeting.face"></dt><dd data-copy="meeting.faceScore"></dd>
-      <dt data-copy="meeting.memory"></dt><dd data-copy="meeting.memoryScore"></dd>
-      <dt data-copy="meeting.behavior"></dt><dd data-copy="meeting.behaviorScore"></dd>
-    </dl>
-    <h3 data-copy="meeting.fixed"><small data-copy="meeting.inspect"></small></h3>
+  <button id="phoneAlert" hidden aria-controls="phonePanel">
+    <canvas width="26" height="26" aria-hidden="true"></canvas>
+    <strong></strong><span></span>
+  </button>
+  <section id="phonePanel" hidden aria-labelledby="phoneName">
+    <header>
+      <canvas width="26" height="26" aria-hidden="true"></canvas>
+      <strong id="phoneName"></strong>
+      <time>22:45</time>
+    </header>
+    <div id="phoneThread" role="log" aria-live="polite"></div>
+    <div id="phoneTyping" role="status" hidden></div>
+    <div id="phoneActions"></div>
+  </section>
+  <div id="sceneUI">
+   <section id="report" class="sheet" aria-labelledby="reportTitle" hidden>
+    <header data-copy="meeting.institute"><span data-copy="meeting.recommended"></span></header>
+    <h2 id="reportTitle" data-copy="meeting.title"></h2>
+    <p data-copy="meeting.context"></p>
+    <h3 data-copy="meeting.inspect"></h3>
+    <dl id="services" hidden></dl>
     <div id="changes"></div>
     <div id="comparison" aria-live="polite" aria-atomic="true">
       <div><span data-copy="meeting.before"></span><q id="originalLine"></q></div>
       <div><span data-copy="meeting.after"></span><q id="revisedLine"></q></div>
-      <small id="rationale"></small>
+      <small id="recordSource" hidden></small>
     </div>
-    <footer data-copy="meeting.score"><strong data-copy="meeting.percent"></strong></footer>
-  </section>
+    <footer data-copy="meeting.mutual"></footer>
+   </section>
+   <div id="dialogue">
+    <div id="memoryDate" hidden></div>
+    <div id="actionNote" role="status" hidden></div>
+    <div id="hint" aria-live="polite" hidden></div>
+    <div id="voice" role="status" hidden></div>
+    <div id="answers" hidden></div>
+    <div id="reverse" hidden>
+      <label for="waitTime" data-copy="history.waitLabel"><span id="waitState" data-copy="history.removed"></span></label>
+      <input id="waitTime" type="range" min="0" max="100" value="100">
+      <div><button id="originalTime" data-copy="history.original"></button><span data-copy="history.optimized"></span></div>
+    </div>
+    <form id="naming" hidden>
+      <label for="nickname" data-copy="room.askName"></label>
+      <input id="nickname" maxlength="10" data-placeholder="room.friday" autocomplete="off">
+      <button data-copy="room.chooseNameButton"></button><button type="button" id="later" data-copy="room.laterButton"></button>
+    </form>
+   </div>
+  </div>
+  <section id="endingText" class="endingText" hidden aria-live="polite"></section>
   <section id="dayOne" aria-live="polite" hidden>
     <div class="sheet">
       <header data-copy="A.application"><span data-copy="A.confirmed"></span></header>
       <h2 data-copy="A.day"></h2>
     </div>
-    <div id="firstDayText" hidden>
+    <div id="firstDayText" class="endingText" hidden>
       <h2 data-tail="A.title"><small data-copy="A.label"></small></h2>
     </div>
   </section>
-  <form id="naming" hidden>
-    <label for="nickname" data-copy="room.askName"></label>
-    <input id="nickname" maxlength="10" data-placeholder="room.friday" autocomplete="off">
-    <button data-copy="room.chooseNameButton"></button><button type="button" id="later" data-copy="room.laterButton"></button>
-  </form>
   <section id="dark" role="status" hidden>
     <div id="rainNight">
       <p id="nightline"></p>
-      <time datetime="2092-06-18" data-copy="room.nightDate"></time>
+      <time datetime="2092-06-20" data-copy="room.nightDate"></time>
     </div>
     <div id="sixYearsLater" hidden>
       <p data-copy="room.sixYears"></p>
-      <time datetime="2098-11-07T05:26" data-copy="room.morningDate"></time>
+      <time datetime="2098-11-08T09:00" data-copy="room.morningDate"></time>
     </div>
   </section>
 </main>
+<dialog id="chapters" aria-labelledby="chapterHeading">
+  <h2 id="chapterHeading">章节</h2>
+  <nav id="chapterList"></nav>
+  <button id="closeChapters">返回标题</button>
+</dialog>
 <dialog id="debugScenes" aria-labelledby="debugTitle">
   <h2 id="debugTitle">调试跳转</h2>
   <p>直接试玩指定段落，不影响正式存档。</p>
@@ -98,31 +127,37 @@
   <h2 id="fileTitle" data-copy="clinic.fileTitle"></h2>
   <dl>
     <dt data-copy="clinic.visitDate"></dt><dd data-copy="clinic.today"></dd>
-    <dt data-copy="clinic.doctor"></dt><dd data-copy="clinic.onDuty"></dd>
-    <dt data-copy="clinic.replay"></dt><dd data-copy="clinic.rain"></dd>
+    <dt data-copy="clinic.next"></dt><dd data-copy="clinic.patient"></dd>
     <dt data-copy="clinic.partner"></dt><dd data-copy="clinic.lin"></dd>
     <dt data-copy="clinic.died"></dt><dd data-copy="clinic.deathDate"></dd>
     <dt data-copy="clinic.treatmentLabel"></dt><dd data-copy="clinic.rebuild"></dd>
-    <dt data-copy="clinic.next"></dt><dd data-copy="clinic.firstMeeting"></dd>
+    <dt data-copy="clinic.visitor"></dt><dd data-copy="room.lin"></dd>
+    <dt data-copy="clinic.confirmed"></dt><dd data-copy="clinic.yes"></dd>
   </dl>
-  <footer><span data-copy="clinic.patient"></span><button id="putBack" autofocus data-copy="clinic.close"></button></footer>
+  <p data-copy="clinic.freedom"></p>
+  <footer><span data-copy="clinic.onDuty"></span><button id="putBack" autofocus data-copy="clinic.close"></button></footer>
 </dialog>
 <dialog id="records" class="sheet" aria-labelledby="archiveTitle">
-  <header data-copy="memory.archive"><span data-copy="memory.instance"></span></header>
-  <h2 id="archiveTitle" data-copy="memory.title"><small data-copy="memory.scoreLabel"><b id="score"></b></small></h2>
+  <header data-copy="memory.archive"><span data-copy="memory.shared"></span></header>
+  <h2 id="archiveTitle" data-copy="memory.title"><small id="reviewCount"></small></h2>
   <div class="comparison">
     <div>
       <h3><span id="version"></span><span id="place"></span></h3>
       <canvas id="preview" width="216" height="110" aria-hidden="true"></canvas>
-      <p id="detail" aria-live="polite"></p>
+      <div id="memoryCaption">
+        <div class="tapeMeta" hidden>
+          <span id="tapeSpeaker"></span>
+          <span class="tapeState">
+            <svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2 5v2m4-5v8m4-7v6m4-4v2"/></svg>
+            <span id="tapeStatus"></span><span id="tapeNumber" aria-hidden="true"></span>
+          </span>
+        </div>
+        <p id="previousLine" hidden></p>
+        <p id="detail" aria-live="polite"></p>
+      </div>
     </div>
     <div id="traits"></div>
   </div>
-  <dl id="accuracy">
-    <dt data-copy="memory.integrity"></dt><dd data-copy="memory.full"></dd>
-    <dt data-copy="memory.structure"></dt><dd data-copy="memory.fullStructure"></dd>
-    <dt data-copy="memory.accuracy"></dt><dd data-copy="memory.fullAccuracy"></dd>
-  </dl>
   <div id="recordNote" aria-live="polite"></div>
   <div id="keepsakes"></div>
   <p id="halfLine" aria-live="polite"></p>
@@ -145,15 +180,10 @@
     <div id="observation"></div>
   </section>
   <div id="matches"></div>
-  <section id="otherProfiles" hidden>
-    <h3 data-copy="reunion.profiles"></h3>
-    <dl><dt data-copy="reunion.available"></dt><dd data-copy="reunion.number"></dd>
-      <dt data-copy="reunion.happiness"></dt><dd data-copy="reunion.greater"></dd></dl>
-  </section>
   <section id="patient" hidden>
     <label for="statement" data-copy="reunion.prompt"></label>
     <textarea id="statement" rows="4" autocomplete="off"></textarea>
-    <div id="signed" hidden data-tail="reunion.basis"><small data-copy="reunion.statement"></small><p id="verbatim"></p></div>
+    <div id="signed" hidden><small data-copy="reunion.statement"></small><p id="verbatim"></p></div>
   </section>
   <div id="conclusions" aria-live="polite"></div>
   <footer id="reviewActions"></footer>
@@ -164,10 +194,29 @@
   <section id="pastBody"></section>
   <footer id="pastActions"></footer>
 </dialog>
+<dialog id="newPlayer" aria-labelledby="namePrompt">
+  <form id="playerForm">
+    <svg viewBox="0 0 26 25" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#9ebce4" d="M3 1h1v3H3zM8 0h1v2H8zM22 2h1v3h-1zM18 0h1v2h-1zM0 14h1v3H0zM23 16h1v3h-1zM5 18h1v2H5z"/>
+      <path fill="#ffda8d" d="M12 3h2v18h-1v2H9v-1H8v-3h2v2h2z"/>
+      <path fill="#982f4b" d="M8 5h10v1h3v2h2v2h1v4h-2v-1h-5v1h-2v-1h-5v1H8v-1H4v1H2v-4h1V8h2V6h3z"/>
+      <path fill="#e14b56" d="M8 5h10v1h2v1h2v2h1v3h-5V9h-1V7h-2v1h1v4h-6V9h1V7H9v2H8v3H3v-2h1V8h2V7h2z"/>
+      <path fill="#ff9473" d="M8 5h7v1H8zM6 6h2v1H6zM5 7h2v1H5zM4 8h1v2H4zM12 7h1v3h-1z"/>
+    </svg>
+    <label id="namePrompt" for="heroName">你叫什么名字？</label>
+    <input id="heroName" type="text" placeholder="输入名字" autocomplete="off" spellcheck="false"
+      enterkeyhint="done" autofocus required aria-describedby="nameHint">
+    <small id="nameHint" aria-live="polite">可以是你的名字，也可以是你给他起的名字。</small>
+    <div>
+      <button type="button" id="backFromName">返回</button>
+      <button type="submit" id="confirmName" disabled>就叫这个</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="rest">
   <h2 id="pauseTitle">雨还在下。</h2>
   <p id="controls">点亮着灯的楼门回家，点楼梯上楼。也可以用方向键或 WASD 走动，按 E 互动。</p>
-  <p>点画面或对白推进一句。按住 Ctrl 连续快进，松开恢复原速。</p>
+  <p>点一下补全对白，再点一下继续。右上角可快进或回看本幕；也可以按住 Ctrl 快进。</p>
   <p>在窄屏上，可左右拖动画面看房间另一边。</p>
   <p id="roomTip">点窗外看看雨，或点沙发左边坐一会儿。想起来时，点地面就好。</p>
   <div class="pauseMenu">
@@ -198,7 +247,14 @@
   </footer>
   <small id="logStatus" role="status"></small>
 </dialog>
+<dialog id="transcript" aria-labelledby="transcriptTitle">
+  <header><div><p>本幕回看</p><h2 id="transcriptTitle"></h2></div><button id="closeTranscript" autofocus>返回</button></header>
+  <div id="transcriptLines" tabindex="0"></div>
+</dialog>
 <script src="rain/log.js"></script>
+<script src="rain/dialogue.js"></script>
+<script src="rain/transcript.js"></script>
+<script src="story/actions.js"></script>
 <script src="story/01_home.js"></script>
 <script src="story/02_room.js"></script>
 <script src="story/03_clinic.js"></script>
@@ -206,22 +262,47 @@
 <script src="story/05_memories.js"></script>
 <script src="story/06_reunion.js"></script>
 <script src="story/07_history.js"></script>
+<script src="story/08_visit.js"></script>
+<script src="story/09_tomorrow.js"></script>
 <script src="story/endings/A.js"></script>
 <script src="story/endings/B.js"></script>
 <script src="story/endings/C.js"></script>
 <script src="story/endings/D.js"></script>
+<script src="story/endings/E.js"></script>
 <script src="rain/story.js"></script>
 <script src="rain/sound.js"></script>
+<script src="rain/weather.js"></script>
 <script src="rain/lin.js"></script>
+<script src="rain/phone.js"></script>
+<script src="rain/return.js"></script>
 <script src="rain/home.js"></script>
 <script src="rain/memories.js"></script>
 <script src="rain/records.js"></script>
 <script src="rain/review.js"></script>
 <script src="rain/past.js"></script>
+<script src="rain/departure.js"></script>
+<script src="rain/crossing.js"></script>
+<script src="rain/visit.js"></script>
+<script src="rain/drinks.js"></script>
+<script src="rain/friday-details.js"></script>
+<script src="rain/cat-evening.js"></script>
+<script src="rain/album.js"></script>
+<script src="rain/tomorrow.js"></script>
+<script src="rain/epilogue.js"></script>
 <script src="rain/reunion.js"></script>
+<script src="rain/acts.js"></script>
+<script src="rain/assistance.js"></script>
+<script src="rain/table-talk.js"></script>
 <script src="rain/meeting.js"></script>
 <script src="rain/clinic.js"></script>
 <script src="rain/foyer.js"></script>
+<script src="rain/arrival.js"></script>
+<script src="rain/nest.js"></script>
+<script src="rain/evening.js"></script>
+<script src="rain/bedtime.js"></script>
+<script src="rain/appointment.js"></script>
+<script src="rain/institute.js"></script>
+<script src="rain/empty.js"></script>
 <script src="rain/debug.js"></script>
 <script src="rain/session.js"></script>
 <script src="rain/night.js"></script>

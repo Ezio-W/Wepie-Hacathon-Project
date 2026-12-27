@@ -3,34 +3,52 @@
 const doorQuestion=homeText.doorQuestion;
 const doorClock='22:46';
 
-// Street → fourth floor → close-up. Only the two outside knocks are input;
-// the answering knock is driven by the pausable game clock, never a third tap.
-function walkHome(start='street'){
+// Both Fridays share the walk and camera. Only the first has a timed reply.
+function walkHome(start='street',returning=false){
   const walker=actor(session.narrow?272:172,279,1);
+  const back=returning?returnTrip():null;
+  walker.autumn=returning;
   let scene='street',since=now,cut=null,goal=null,inside=false;
-  let first=null,second=null,reply=null,opening=null,rattle=-10;
-  let called=false,waitFrom=now,point=null,readSign=false;
-  const locked=()=>!!cut||opening!==null;
+  let first=null,second=null,reply=null,opening=null;
+  let gentleOpening=false;
+  let called=false,thoughtDue=null,waitFrom=now,point=null,readSign=false,streetNext=null;
+  const chat=start==='street'&&!session.title&&(session.streetChat||returning);
+  let resuming=false;
+  const phone=chat?streetPhone(()=>{
+    streetNext=null;walker.move=null;
+    if(walker.manual)goal=null;
+    walker.manual=false;
+    if(back){game.returnNight.read=true;return}
+    resuming=true;streetLines(homeText.wondering);
+  },()=>walker.x>320,back?homeText.returnTrip:null):null;
+  const locked=()=>!!cut||opening!==null||phone?.active||back?.looking;
   const ground=x=>scene==='street'?279-47*clamp((x-374)/56,0,1):
     295-10*clamp((x-206)/16,0,12);
 
   function change(next){
+    streetNext=null;
+    if(scene==='street'&&phone)$('controls').textContent=nightLabels[1];
     cut={next,at:now};
     walker.move=null;keys.clear();pointer=null;
     hide();mouse=null;
   }
   function arrive(){
     scene=cut.next;game.place=scene==='landing'?homeText.building:homeText.doorstep;since=waitFrom=now;cut=null;goal=null;
+    if(back)game.place=homeText.returnTrip[scene];
     runLog.note('场景',game.place);
     cam.manual=0;
     if(scene==='landing'){
       walker.x=146;walker.y=ground(walker.x);
       roomTone.place('landing');
       roomTone.play('door');
+      if(back)roomTone.play('television');
       announce(homeText.stairs,4.5);
+    }else if(back){
+      roomTone.place('hall');
+      $('controls').textContent=homeText.returnTrip.doorControls;
+      canvas.setAttribute('aria-label',homeText.returnTrip.doorControls);
     }else{
       roomTone.place('threshold');
-      roomTone.play('keys');
       rememberKnocks();
     }
   }
@@ -40,30 +58,58 @@ function walkHome(start='street'){
     goal=clamp(x,scene==='street'?58:129,scene==='street'?578:518);
     hint.hidden=true;
   }
+  const onDoor=(x,y)=>x>224&&x<415&&y>5&&y<299;
+  const onOldLock=(x,y)=>x>=353&&x<=420&&y>=132&&y<=246;
+  const canOpen=(x,y)=>!locked()&&(
+    (scene==='threshold'&&(session.arrival||reply!==null)&&onDoor(x,y))||
+    (scene==='street'&&phone?.pending&&target(x,y)==='enter')
+  );
   function target(x,y){
     if(scene==='street'){
+      if(back&&x>383&&x<457&&y>=0&&y<48)return 'window';
       if(x>=347&&x<=510&&y>58&&y<286)return 'enter';
-      if(x<246&&y>60&&y<235)return 'restaurant';
+      if(x<246&&y>60&&y<235)return back?'shop':'restaurant';
     }else if(scene==='landing'){
       if(x>404&&x<565&&y<225)return 'door';
       if(x>193&&x<410&&y>104&&y<331)return 'climb';
     }else{
-      if(x>=353&&x<=420&&y>=132&&y<=246)return 'turnKey';
-      if(x>224&&x<415&&y>5&&y<299)return 'knock';
+      if(onDoor(x,y))return back?back.target(x,y):reply===null?'knock':'openDoor';
     }
     return '';
+  }
+  function streetLines(turns,i=0){
+    const [role,text,seconds]=turns[i];
+    say(walker,text,seconds,role);
+    streetNext=i+1<turns.length?()=>streetLines(turns,i+1):null;
+    setLineAdvance(streetNext);
   }
   function tap(x,y){
     if(locked()||y<0||y>360)return;
     const hit=target(x,y);
     if(scene==='threshold'){
-      if(hit)touchDoor(hit==='turnKey',x,y);
+      if(back){
+        if(hit==='openDoor')openDoor();
+        else if(hit)touchDoor(x,y);
+        return;
+      }
+      // Older journals distinguish the key hotspot from the door panel.
+      if(session.oldDoorInput&&onOldLock(x,y)){
+        waitFrom=now;
+        if(reply!==null)openDoor();
+        else if(second!==null)touchDoor(x,y);
+        else rememberKnocks();
+      }else if(hit){
+        if(session.oldDoorInput&&reply!==null){waitFrom=now;announce(homeText.openHint,2.3)}
+        else touchDoor(x,y);
+      }
     }else if(scene==='street'){
       if(hit==='enter')go(430,true);
-      else if(hit==='restaurant'){
-        readSign=true;
-        say(walker,homeText.sign,4.8);
-      }else if(y>172)go(x);
+      else if(hit==='shop'||hit==='window'){
+        goal=null;inside=false;walker.move=null;walker.manual=false;
+        back.inspect(hit);
+      }
+      else if(hit==='restaurant'){readSign=true;streetLines(homeText.sign)}
+      else if(y>172)go(x);
     }else if(hit==='door'||hit==='climb')go(494,true);
     else if(y>110)go(x);
   }
@@ -71,39 +117,47 @@ function walkHome(start='street'){
     if(locked())return;
     if(directions.includes(code)){
       if(scene!=='threshold'){keys.add(code);goal=null;inside=false;cam.manual=0}
+      else if(back)back.focus(code);
     }else if(['Space','Enter','KeyE'].includes(code)){
-      if(scene==='threshold')touchDoor(reply!==null,306,157);
+      if(scene==='threshold'&&back&&back.handle)openDoor();
+      else if(scene==='threshold')touchDoor(306,157);
+      else if(back&&scene==='street'&&code==='Space')tap(walker.x<275?120:420,walker.x<275?110:15);
       else go(scene==='street'?430:494,true);
     }
   }
   function rememberKnocks(){
     const thought=first!==null?homeText.oneMore:homeText.remember;
-    say({x:302,y:130},thought,3.6);
-    voice.className='me';
+    say('我',thought,3.6);
   }
-  function touchDoor(lock,x,y){
+  function openDoor(){
+    opening=now;gentleOpening=!back&&relaxedPacing();roomTone.play('door');hide();
+    if(back){back.open();return}
+    if(session.arrival){
+      game.openDelay=round((opening-reply)*1000)/1000;
+      runLog.note('回敲至开门',round(game.openDelay*1000)+' ms');
+      return;
+    }
+    say(you,doorQuestion,2.25);
+    waitForLine(()=>now-opening<2.45);
+  }
+  function touchDoor(x,y){
     waitFrom=now;
+    if(back){
+      point={x,y,at:now};back.knock();return;
+    }
     if(reply!==null){
-      if(lock){
-        opening=now;roomTone.play('keys');hide();
-        say({x:320,y:148},doorQuestion,2.25);voice.className='me';
-        waitForLine(()=>now-opening<2.45);
-      }else announce(homeText.keyInLock,2.3);
+      openDoor();
       return;
     }
     if(second!==null){
       if(!called){
         called=true;
-        say({x:320,y:148},homeText.coming,2.3);
+        if(session.arrival)roomTone.play('knock');
+        say(lin,homeText.coming,2.3);
       }
       return;
     }
-    if(lock){
-      rattle=now;
-      roomTone.play('keys');
-      rememberKnocks();
-      return;
-    }
+    if(session.arrival)hide();
     point={x,y,at:now};
     roomTone.play('knock');
     if(first===null){
@@ -115,22 +169,35 @@ function walkHome(start='street'){
       announce(homeText.second,1.45);
     }
   }
+  const openingDelay=()=>!session.arrival?2.45:back||!revisedHome()?1.45:gentleOpening?.84:.42;
   function doorTime(){
     if(opening!==null){
-      if(now-opening>=2.45)home=foyer(second-first,readSign);
+      if(now-opening>=openingDelay()){
+        if(session.arrival)blendShot(back?.45:.68);
+        if(back){enterEmptyHome();return}
+        home=foyer(round((second-first)*1000)/1000,readSign);
+      }
       return;
     }
+    if(back){back.wait();return}
     if(second!==null&&reply===null&&now-second>=2.12){
       reply=waitFrom=now;
       roomTone.play('answer');
-      announce(homeText.response,2.7);
-      if(!called){
-        say({x:302,y:130},homeText.surprised,2.6);
-        voice.className='me';
+      if(session.arrival){
+        announce(homeText.response,1.6);
+        thoughtDue=called?Math.max(now+.55,expires):now+.55;
+      }else{
+        announce(homeText.response+'\n'+homeText.openHint,4);
+      }
+      if(!session.arrival&&!called){
+        say(you,homeText.surprised,2.6);
       }
     }
+    if(thoughtDue!==null&&now>=thoughtDue){
+      thoughtDue=null;say('我',homeText.surprised,2.6);
+    }
     if(now-waitFrom>4&&(second===null||reply!==null)){
-      announce(reply!==null?homeText.keyHint:first===null?homeText.knockHint:homeText.again,4);
+      announce(reply!==null?homeText.openHint:first===null?homeText.knockHint:homeText.oneMore,4);
       waitFrom=now+4;
     }
   }
@@ -138,13 +205,18 @@ function walkHome(start='street'){
     const down=(...codes)=>codes.some(k=>keys.has(k));
     const dir=Number(down('KeyW','KeyD','ArrowUp','ArrowRight'))-Number(down('KeyS','KeyA','ArrowDown','ArrowLeft'));
     const end=scene==='street'?430:494;
-    const speed=scene==='street'?103:83;
+    const speed=!back&&relaxedPacing()?(scene==='street'?94:77):(scene==='street'?103:83);
     if(dir){
       goal=dir>0?end:(scene==='street'?58:129);
       inside=dir>0;
     }else if(walker.manual){goal=null;inside=false}
     walker.manual=!!dir;
     if(goal===null){walker.move=null;return}
+    // A fast walk can reach the awning before the two vibrations. Don't
+    // keep stepping in place (or playing footsteps) while waiting there.
+    if(back&&scene==='street'&&inside&&walker.x===397&&phone.quiet){
+      walker.manual=false;return;
+    }
     const delta=goal-walker.x;
     const step=clamp(delta,-speed*dt,speed*dt);
     walker.x+=step;walker.y=ground(walker.x);
@@ -152,6 +224,12 @@ function walkHome(start='street'){
       walker.move=true;orient(walker,step,0);
       if(inside&&scene==='street'&&walker.x>386)orient(walker,0,-1);
       stride(walker,abs(step)*(scene==='landing'?1.47:1.1));
+    }
+    if(scene==='street'&&phone?.pending&&inside&&walker.x>=397){
+      // Stop under the awning, keeping the destination behind the chat.
+      walker.move=null;walker.manual=false;
+      if(back&&phone.quiet){walker.x=397;walker.y=ground(397);return}
+      streetNext=null;phone.open();return;
     }
     if(abs(delta)<=speed*dt){
       walker.move=null;goal=null;
@@ -172,6 +250,13 @@ function walkHome(start='street'){
     }
     cam.x=clamp(cam.x,cam.w/2,640-cam.w/2);
     cam.y=180;
+    if(chat&&scene==='street'&&now<1.8&&!decreased.matches&&(!session.debugScene||back)&&!walker.move&&!phone.active&&!back?.looking){
+      const zoom=1-easeInOut((now-.2)/1.6);
+      cam.w/=1+.48*zoom;cam.h=cam.w/ratio;
+      cam.x=clamp(cam.x+(428-cam.x)*zoom,cam.w/2,640-cam.w/2);
+      cam.y-=Math.max(0,180-cam.h/2)*zoom;
+    }
+    if(back?.looking)back.frame(ratio,center);
   }
   function umbrella(x,y){
     // Chipped lacquer, a curved handle, and a small bead of rain on each rib.
@@ -197,19 +282,8 @@ function walkHome(start='street'){
     rect('#ffccb0',x-8,y-25,10,1);
   }
   function rain(t){
-    for(let i=0;i<255;i++){
-      const y=(i*61+t*(i%2?238:187))%361,x=(i*109+640-y*.16)%640;
-      rect(i%4?'#a2c9ff53':'#c1deff88',x,y,1,4);
-      rect('#bdd2ff52',x-1,y+4,1,4);
-    }
-    for(let i=0;i<60;i++){
-      const a=(t*1.5+i*.37)%1;
-      if(a>.63)continue;
-      const x=(i*139+31)%640,y=245+(i*37)%113;
-      rect('#b2dfff80',x-a*13,y,2+a*5,1);
-      rect('#a7d3ff80',x+a*9,y,2+a*5,1);
-      if(a<.15)rect('#f0f6ffc9',x,y-2,1,2);
-    }
+    fallingRain(c,t,0,0,640,360,{count:222});
+    pavementRain(c,t,248,{count:52});
   }
   function outside(t){
     const street=scene==='street';
@@ -221,11 +295,19 @@ function walkHome(start='street'){
     const bob=walker.move&&Math.floor(walker.walk)%4===1?1:0;
     c.drawImage(art[scene],0,0);
     if(street){
+      if(back)back.shop(t);
+      if(chat){
+        // A warm square behind the upper window, above the entrance.
+        rect('#ffc379',402,1,35,22);rect('#ffdfa0',405,8,29,15);
+        rect('#58394a',418,0,3,24);rect('#392538',400,22,39,3);
+        pool(419,10,56,44,'#ffbb6066');
+      }
       pool(430,206,43,86,'#ffba546b');
-      for(let i=0;i<8;i++){
+      if(!back)for(let i=0;i<8;i++){
         const v=(t*16+i*9)%40;
         rect('#ffdcad70',111+i*3+sin(t*3+i+v*.13)*4,179-v,2,3);
       }
+      if(back?.across){back.storefront();rain(t);return}
     }else pool(431,47,50,46,'#ffb44542');
     pool(x,y,29,6,'#080b21dc');
     c.save();c.translate(x,y);c.scale(.84,.84);c.translate(-x,-y);
@@ -247,14 +329,22 @@ function walkHome(start='street'){
   }
   function door(){
     c.drawImage(art.threshold,0,0);
-    if(second!==null){
+    if(session.arrival&&!decreased.matches){
+      const hit=reply??point?.at;
+      if(hit!=null&&now-hit<.23){
+        const shift=round(2*sin((now-hit)*55)*(1-(now-hit)/.23));
+        c.drawImage(art.threshold,235,15,170,281,235+shift,15,170,281);
+      }
+    }
+    if(second!==null&&(!session.arrival||opening===null)){
       const step=clamp((now-second-1.18)*1.9,0,1);
       for(const x of [289,336]){
         rect('#722f22',x,295,25*step,5);
         pool(x+11,300,24*step,8,'#3a1e2af5');
       }
     }
-    if(second===null||now-second<.65){
+    if(back&&opening===null)back.scratches();
+    if(!back&&(second===null||now-second<.65)){
       c.save();
       if(second!==null&&!decreased.matches)c.globalAlpha=clamp((.65-now+second)/.35,0,1);
       for(let i=0;i<2;i++){
@@ -271,48 +361,34 @@ function walkHome(start='street'){
       c.strokeStyle='rgba(255,217,167,'+(1-u)+')';
       c.beginPath();c.arc(point.x,point.y,5+u*18,0,Math.PI*2);c.stroke();
     }
-    const turn=opening!==null?clamp((now-opening)*3,0,1):0;
-    const open=opening===null?0:clamp((now-opening-.32)*.49,0,1);
-    const gap=round(64*open*open);
-    if(gap){
-      rect('#fff4c2',405-gap,15,gap,281);
-      c.drawImage(art.threshold,235,15,170,281,235,15,170-gap,281);
-      rect('#542739',405-gap,15,4,281);
-      rect('#fec67b',409-gap,15,2,281);
-    }
-    const elapsed=now-(reply??rattle);
-    const swing=decreased.matches?0:sin(elapsed*17)*Math.exp(-elapsed*3)*.56;
-    // The key turns in the cylinder; its little fish charm swings freely.
-    c.save();c.translate(385-gap*.88,175);c.rotate(swing-turn*1.1);
-    rect('#382035',-2,-2,20,6);rect('#ffe494',-1,-2,17,3);
-    rect('#f2ad51',6,0,3,5);rect('#fec570',1,0,3,3);
-    for(const [radius,col] of [[9,'#432136'],[8,'#e4a156'],[6,'#ffedab'],[4,'#6c3437']]){
-      c.fillStyle=col;c.beginPath();c.arc(21,0,radius,0,Math.PI*2);c.fill();
-    }
-    c.translate(23,6);c.rotate(turn*1.1-swing*1.7);
-    rect('#302038',-1,0,2,14);rect('#e49852',0,1,1,11);
-    rect('#38243b',-7,11,15,10);rect('#32788c',-6,12,13,8);
-    rect('#81d1cf',-5,12,10,3);rect('#ffebad',-4,14,2,2);
-    rect('#254860',7,13,3,6);rect('#7fc6c6',10,11,2,9);
-    c.restore();
-    if(reply!==null&&!gap)pool(395,176,23,25,'#ffc74b68');
-    if(open>0){
-      pool(399,150,155*open,280,'#ffcb76c9');
-      rect('rgba(255,230,177,'+open*open+')',0,0,640,360);
+    if(opening!==null){
+      if(back)drawOpeningDoor(now-opening);
+      else if(!decreased.matches)doorLight((now-opening)/openingDelay());
     }
   }
   function overlay(){
     if(expires<=now)voice.hidden=true;
-    if(!voice.hidden&&speaker)position(voice,speaker.x,speaker.y-(speaker===walker?125:0));
     if(showHintUntil<now)hint.hidden=true;
     const p=mouse&&!pointer&&!locked()?project(mouse.x,mouse.y):null;
-    const title=p?homeText[target(p.x,p.y)]:'';
+    const id=p?target(p.x,p.y):'';
+    const title=homeText[id]||(back&&homeText.returnTrip[id]);
     canvas.style.cursor=title?'pointer':'crosshair';
     hover.hidden=!title||(scene==='threshold'&&(now-since<4||(second!==null&&reply===null)));
     if(!hover.hidden){hover.textContent=title;position(hover,p.x,p.y-12)}
+    if(back&&scene==='threshold')back.cue(now-waitFrom,opening!==null);
     $('clock').querySelector('span').textContent=scene==='street'?'22:45':doorClock;
   }
   function tick(dt){
+    if(streetNext&&now>=expires)streetNext();
+    if(scene==='street'&&phone){
+      if(phone.active){back?.cancelLook();phone.tick();return}
+      if(back?.looking)return;
+      if(phone.quiet&&(back?now>=3:session.debugScene==='phone'?now>=.35:now>=1.5&&voice.hidden))phone.notify();
+      if(resuming){
+        if(!voice.hidden&&expires>now&&inside)return;
+        resuming=false;
+      }
+    }
     if(cut){
       if(now-cut.at>.43)arrive();
     }else if(scene==='threshold')doorTime();
@@ -322,15 +398,17 @@ function walkHome(start='street'){
     if(session.title){
       walker.x=canvas.clientWidth<canvas.clientHeight?360:342;
       walker.y=ground(walker.x);
-      frame(dt);cam.x=clamp(398,cam.w/2,640-cam.w/2);
+      frame(dt);cam.x=clamp(canvas.clientWidth<canvas.clientHeight?302:398,cam.w/2,640-cam.w/2);
       outside(decreased.matches?1:performance.now()/1000);
       present();return;
     }
     const t=decreased.matches?1:now;
     frame(dt);
     if(scene==='threshold')door();else outside(t);
+    if(back?.looking)back.turn();
     if(!decreased.matches){
-      const opacity=cut?clamp((now-cut.at)/.43,0,1):clamp(1-(now-since)/.5,0,1);
+      const fromCard=scene==='street'&&(back?game.returnNight.afterCard:session.cardsFrom===0&&!session.debugScene);
+      const opacity=cut?clamp((now-cut.at)/.43,0,1):fromCard?0:clamp(1-(now-since)/.5,0,1);
       if(opacity)rect('rgba(11,12,30,'+opacity+')',0,0,640,360);
     }
     present();overlay();
@@ -339,7 +417,53 @@ function walkHome(start='street'){
     cut={next:start};arrive();
   }else{
     roomTone.place(scene);
-    announce(homeText.rain,6);
+    if(back){
+      roomTone.play('traffic');
+      $('controls').textContent=homeText.returnTrip.controls;
+      canvas.setAttribute('aria-label',homeText.returnTrip.controls);
+    }else{
+      if(phone)$('controls').textContent=nightLabels[1]+' '+homeText.phone.controls;
+      if(!session.title&&(session.cardsFrom>0&&!session.debugScene||session.debugScene==='street'))streetLines(homeText.rain);
+    }
   }
-  return {tick,tap,key,render,get betweenKnocks(){return first!==null&&second===null}};
+  return {tick,tap,key,render,canOpen,phone,
+    beginRain(){streetLines(homeText.rain)},
+    get blocked(){return scene==='threshold'&&opening===null&&(session.arrival||first!==null&&second===null)}};
+}
+
+// Keep the first visit outside until the dissolve reveals the next shot.
+function doorLight(phase){
+  const u=easeInOut(clamp((phase-.06)/.94,0,1));
+  if(u<=0)return;
+  // Start at the seam, then let the soft spill fill the lens before the cut.
+  // The exterior remains the only scene drawn during this beat.
+  c.save();c.translate(402,168);c.scale(1,1.35-.25*u);
+  const light=c.createRadialGradient(0,0,0,0,0,46+498*u);
+  light.addColorStop(0,`rgba(255,235,193,${.78*u})`);
+  light.addColorStop(.26,`rgba(252,207,145,${.55*u})`);
+  light.addColorStop(.62,`rgba(231,153,83,${.25*u})`);
+  light.addColorStop(1,'rgba(231,153,83,0)');
+  c.fillStyle=light;c.fillRect(-402,-168,640,360);c.restore();
+}
+
+// Later visits still reveal the cabinet and its single towel.
+function drawOpeningDoor(elapsed){
+  const turn=decreased.matches?1:easeInOut((elapsed-.08)/1.12);
+  const gap=round(163*turn);
+  if(!gap)return;
+  // See the actual shoe cabinet and towel through the widening gap.
+  c.save();c.beginPath();c.rect(235,15,170,281);c.clip();
+  c.translate(-122,0);
+  c.drawImage(art.inside,0,0);
+  c.drawImage(art.inside,429,0,40,160,357,0,41,287);
+  drawFoyerTowel(false);
+  pool(444,110,130,190,'#ffda82a5');
+  c.restore();
+  for(let i=0;i<170-gap;i++){
+    const u=i/(170-gap),inset=round(u*turn*30);
+    c.drawImage(art.threshold,235+Math.floor(u*170),15,1,281,235+i,15+inset,1,281-2*inset);
+  }
+  rect('#542739',405-gap,15+30*turn,4,281-60*turn);
+  rect('#fec67b',408-gap,15+30*turn,1,281-60*turn);
+  pool(380,292,102*turn,36,'#ffb34b9e');
 }

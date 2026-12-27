@@ -3,10 +3,25 @@
 // 结局 D · 今天
 const endingD = {
   // 共同生活申请
-  form: '她也愿意。她想看看您刚才填的那张表。',
+  label: '结局 D',
+  description: [
+    '她没动那五项，只把「永久」划掉，写了「今天」。',
+    '第二天，那张表还在桌上。你问她今天要不要改点什么。',
+    '她说：「有。早饭别吃昨天那家了。」'
+  ],
+  ownForm: '她也愿意。她想再看看刚才自己确认的那张表。',
+  aid: '生活辅助记录',
+  suspended: '暂停',
+  active: '使用',
+  duration: '辅助方案有效期：',
+  form: '她也愿意。她想看看你们刚才填的那张表。',
+  turn: '把纸转向她',
+  show: '翻回正面',
+  turnHint: '点纸面，把表转向林夏。',
+  showHint: '点纸面，翻回来看看。',
   change: '……有哪一项你想改吗？',
   pen: '笔借我一下。',
-  application: '共同生活申请',
+  application: '生活习惯调整表',
   givePen: '点纸边的铅笔，递给林夏',
   controls: '点纸边的铅笔递给林夏，也可以按 E。',
   hint: '把铅笔递给她。',
@@ -24,30 +39,15 @@ const endingD = {
   // 申请表上的字
   original: '原样',
   optimized: '优化',
-  valid: '有效期',
+  valid: '方案有效期：',
   permanent: '永久',
 
   // 林夏读表时的回应，依次对应五段记忆
   responses: [
-    { // 耐心
-      keptLine: '连我抢那一秒的毛病，你都给我留着啦？',
-      changedLine: '可热个汤，非得让我听完那五声啊？'
-    },
-    { // 情绪稳定性
-      keptLine: '坐车那回，你还记得我想让你抱一会儿。',
-      changedLine: '以后在车上想哭，换我自己听歌了？'
-    },
-    { // 自律性
-      keptLine: '你居然还肯陪我熬夜看剧。',
-      changedLine: '倒是把我熬夜的毛病给改了。'
-    },
-    { // 坦率程度
-      keptLine: '我看牙那回，嘴那么硬，你也给我留着了。',
-      changedLine: '看牙这条，是想听我亲口说怕吧？'
-    },
-    { // 独立性
-      keptLine: '叠床单那头，你还给自己留着呢。',
-      changedLine: '以后叠床单，你那头就归椅子了？'
-    }
+    {keptLine:'我还想听你替它叮呢。',changedLine:'下回我试试听完那五声。'},
+    {keptLine:'你还记得我想让你抱一会儿。',changedLine:'下回在车上想哭，换我自己听歌了？'},
+    {keptLine:'你居然还肯陪我熬夜看剧。',changedLine:'不过今晚真得早点睡了。'},
+    {keptLine:'还肯再问我一遍啊。',changedLine:'看牙这条，是想听我亲口说怕吧？'},
+    {keptLine:'叠床单那头，你还给自己留着呢。',changedLine:'以后叠床单，你那头就归椅子了？'}
   ],
 };

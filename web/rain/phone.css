@@ -1,0 +1,166 @@
+/* The same enamel edge and earpiece peek out of the pocket and frame the chat. */
+#phoneAlert,#phonePanel{
+ position:absolute;z-index:5;isolation:isolate;--shell:#171729;
+ color:#fff4dd;background:#23253d;border:5px solid var(--shell);
+ border-radius:17px;outline:2px solid #848098;
+ box-shadow:0 0 0 5px #100f1f,0 13px 30px #090b239e,inset 0 2px #767498;
+ font-size:clamp(15px,1.2vw,19px);line-height:1.5
+}
+:is(#phoneAlert,#phonePanel):before{
+ content:'';position:absolute;left:50%;transform:translateX(-50%);top:7px;
+ width:3.3em;height:4px;background:#10111e;box-shadow:0 1px #4e506d;border-radius:3px
+}
+:is(#phoneAlert,#phonePanel) canvas{
+ width:2.7em;height:2.7em;image-rendering:pixelated;background:#f2b578;
+ box-shadow:0 0 0 2px #382237,0 0 0 3px #ffd796
+}
+#phoneAlert{
+ bottom:-16px;left:5%;display:flex;align-items:center;gap:.9em;
+ padding:1.6em 1.1em 2em;min-width:15em;background:linear-gradient(130deg,#3c3959,#222035);
+}
+#phoneAlert strong{font-size:1.13em;letter-spacing:.1em}
+#phoneAlert span{margin-left:auto;font-size:.93em;color:#ffdb96}
+#phoneAlert span:after{content:' ›';font-weight:bold}
+#phoneAlert:after{
+ position:absolute;content:'';left:3.45em;top:1.3em;width:9px;height:9px;
+ background:#fc725a;box-shadow:0 0 0 2px #23253d;transform:rotate(45deg)
+}
+#phoneAlert:is(:hover,:focus-visible){outline-color:#ffda90;bottom:-9px}
+#night:has(#voice:not([hidden])) #phoneAlert{visibility:hidden}
+#phonePanel{
+ width:min(23em,44%);height:min(36em,84%);right:4%;bottom:5%;
+ padding:18px 6px 9px;display:flex;flex-direction:column;
+}
+#phonePanel header{
+ display:flex;align-items:center;gap:1em;background:#2e314f;
+ padding:.85em 1.2em;border-bottom:2px solid #656381
+}
+#phoneName{font-size:1.14em;letter-spacing:.08em}
+#phonePanel time{margin-left:auto;font: .86em Menlo,monospace;color:#d2d6f4}
+#phoneThread{
+ min-height:0;flex:auto;padding:1.1em .9em;scrollbar-width:thin;
+ overflow:auto;overscroll-behavior:contain;image-rendering:pixelated;
+ background:linear-gradient(#1b1f37 6%,#1b1f37a1 55%,#0d103139),url(city.png) center bottom/auto 65% no-repeat,#1b1f37
+}
+#phoneThread p{
+ position:relative;padding:.54em .8em;width:fit-content;max-width:93%;
+ color:#35233a;background:#ffdfac;box-shadow:0 3px #110e2190;overflow-wrap:anywhere;
+ border-radius:2px 9px 9px 9px
+}
+#phoneThread p+p{margin-top:.55em}
+#phoneThread .outgoing{margin-left:auto;color:#1a2942;background:#c3daff;border-radius:9px 2px 9px 9px}
+#phoneThread .phonePhoto{
+ display:block;width:min(93%,15em,37dvh);height:auto;margin-block:.75em;
+ background:#151929;box-shadow:0 0 0 2px #ffdfac,0 4px #0d0d20;image-rendering:pixelated
+}
+#phoneThread .phonePhoto:is(.outgoing,.pending){
+ width:min(64%,10em,21dvh);margin-left:auto;border-radius:0;box-shadow:0 0 0 2px #c3daff,0 4px #0d0d20
+}
+#phoneThread .phonePhoto.pending{margin-inline:auto;box-shadow:0 0 0 2px #ffdfac}
+#phoneThread .phoneReceipt{display:block;text-align:right;color:#d8e9ff;text-shadow:1px 1px 1px #100f1f}
+#phoneThread .phonePhoto.post{width:100%;box-shadow:none;margin-top:0}
+#phoneThread article{padding:.85em;background:#343950;color:#fff0cd;border-top:3px solid #d7a069;white-space:pre-line}
+#phoneThread article small{display:block;margin-bottom:.7em;color:#c3d9ee}
+#phoneThread article strong{display:block;color:#ffdfac;margin-bottom:.4em}
+#phoneThread article+article{margin-top:1em}
+#phoneTyping{padding:.55em 1em;color:#f8d4a2;font-size:.9em}
+#phoneActions{display:grid;gap:.45em;background:#21223b}
+#phoneActions:not(:empty){padding:.78em;border-top:1px solid #5d5d7b}
+#phoneActions button{
+ font-size:1em;line-height:1.4;padding:.58em 1em;
+ background:#343a5a;border:1px solid #717da6;
+ box-shadow:inset 0 -2px #252a49;color:#edf2ff;text-align:left
+}
+#phoneActions button:after{content:'›';float:right;color:#bbc7fa}
+#phoneActions button:is(:hover,:focus-visible){background:#f6d6a6;color:#29233b;box-shadow:inset 0 -2px #d9a473}
+#phoneActions button:is(:hover,:focus-visible):after{color:inherit}
+#phoneActions button:only-child{text-align:center}
+#night:has(#phonePanel:not([hidden])) #fastForward{right:auto;left:4%;top:18%}
+@media(orientation:landscape){
+ #phonePanel.left{left:4%;right:auto}
+ #night:has(#phonePanel.left:not([hidden])) #fastForward{left:auto;right:4%}
+}
+@media(max-aspect-ratio:1/1){
+ #phonePanel{right:50%;transform:translateX(50%);width:min(90%,23em);height:min(67%,34em);bottom:max(3%,env(safe-area-inset-bottom))}
+ #phoneAlert{left:7%}
+}
+@media(max-height:620px),(max-width:560px){
+ #phonePanel header{padding:.62em .9em}
+ #phonePanel canvas{width:2em;height:2em}
+ #phoneThread{padding:.72em}
+ #phoneThread p{padding:.4em .6em}
+ #phoneActions:not(:empty){padding:.54em;gap:.36em}
+ #phoneActions button{padding:.45em .75em;min-height:39px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #phonePanel{bottom:3%;height:94%;width:min(23em,46%);padding:14px 4px 5px;font-size:14px}
+ #phonePanel header{padding:.42em .85em}
+ #phoneThread{padding:.5em}
+ #phoneThread .phonePhoto:is(.outgoing,.pending){width:min(42%,18dvh);margin-block:.35em}
+ #phoneThread .phonePhoto.post{width:min(100%,37dvh);margin-inline:auto}
+ #phoneActions:not(:empty){padding:.36em}
+ #phoneActions button{min-height:34px;padding:.38em .66em}
+ #night:has(#phonePanel:not(.left):not([hidden])) #tools{right:53%}
+ #night:has(#phonePanel:not([hidden])) #clock{visibility:hidden}
+ #night:has(#phonePanel.left:not([hidden])) :is(#clock,#chapter){visibility:hidden}
+}
+@media(prefers-reduced-motion:no-preference){
+ #phoneAlert{animation:pocket .65s steps(8) both}
+ #phonePanel{animation:lift-phone .26s ease-out}
+ #phoneThread p{animation:message-in .15s ease-out}
+ #phoneThread :is(.phonePhoto,article){animation:message-in .2s steps(5) both}
+ @keyframes pocket{
+   0%{translate:0 100%}35%,72%{translate:-4px -5px}50%,85%{translate:3px 0}100%{translate:0 0}
+ }
+ @keyframes lift-phone{from{opacity:0;translate:0 26px}}
+ @keyframes message-in{from{opacity:.4;translate:0 5px}}
+}
+
+/* 02.4 · On confirmation the reminder unfolds into a paper admission slip. */
+#phoneAlert[data-visit=seen]{animation:none}
+@media(max-width:900px){
+ #night:has(#phoneAlert[data-visit]:not([hidden])) #hint{margin-bottom:88px}
+}
+#phoneAlert[data-visit=seen]:after{display:none}
+#phonePanel[data-visit] header{gap:.65em;padding-inline:.7em}
+#phonePanel[data-visit] #phoneName{font-size:.98em;letter-spacing:.04em}
+#phonePanel[data-visit] #phoneThread{white-space:pre-line;line-height:1.72}
+#phonePanel[data-visit] #phoneThread small{display:block;color:#bdc9e0;letter-spacing:.12em;margin:.5em 0}
+#phonePanel[data-visit] #phoneThread strong{display:block;margin:.8em 0;padding:.7em 0;color:#ffda99;
+ border-block:1px dashed #8991ad;font-weight:500}
+#phonePanel[data-visit=ask] #phoneActions{grid-template-columns:1.24fr 1fr}
+#phonePanel[data-visit=ask] button{padding-inline:.5em;text-align:center}
+#phonePanel[data-visit=ask] button:first-child{background:#ffdfac;color:#342540;border-color:#d39f69}
+#phonePanel[data-visit=pass] #phoneThread{color:#284553;background:repeating-linear-gradient(0deg,#193d4b05 0 1px,transparent 1px 4px),#f5f5ee;
+ padding:1.6em 1.1em;border-top:4px solid #739399;line-height:2}
+#phonePanel[data-visit=pass] #phoneThread small{color:#526876}
+#phonePanel[data-visit=pass] #phoneThread strong{color:#286461;font:600 1.38em/1.5 "Songti SC",serif;margin:.55em 0}
+#phonePanel[data-visit=pass] #phoneThread div:last-child{font-size:1.22em;letter-spacing:.1em}
+@media(prefers-reduced-motion:no-preference){
+ #phonePanel[data-visit=pass] #phoneThread{animation:lift-phone .45s ease-out}
+}
+@media(max-height:480px),(max-width:370px){
+ #phonePanel[data-visit] #phoneThread{line-height:1.45;padding:.65em}
+ #phonePanel[data-visit] #phoneThread strong{margin:.5em 0;padding:.4em 0}
+ #phonePanel[data-visit] #phoneThread small{margin:.18em 0}
+ #phonePanel[data-visit] #phoneName{font-size:.91em}
+}
+
+/* The visit is a personal entry in his calendar, not an institute slip. */
+#phonePanel[data-calendar] #phoneThread{
+ background:repeating-linear-gradient(0deg,#9bacbd24 0 1px,transparent 1px 2.9em),#f4edde;
+ color:#263750;padding:clamp(1em,4vh,2.6em) 1em
+}
+#phonePanel[data-calendar] #phoneThread time{
+ display:block;color:#593840;font:600 1.32em/1.5 "Songti SC",serif;letter-spacing:.05em
+}
+#phonePanel[data-calendar] #phoneThread div{
+ margin-top:1.4em;color:#273653;padding:.8em;background:#dbe4df;border-left:5px solid #45737d;font-size:1.14em
+}
+#phonePanel[data-calendar] #phoneThread strong{
+ display:block;font:1em/1.6 Menlo,monospace;color:#456475
+}
+@media(max-height:440px){
+ #phonePanel[data-calendar] #phoneThread{padding:.6em 1em}
+ #phonePanel[data-calendar] #phoneThread div{margin-top:.65em;padding:.5em}
+}

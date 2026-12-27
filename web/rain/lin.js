@@ -7,6 +7,7 @@ function linEvening(){
 
   function cancel(){
     if(!task)return;
+    if(task.kind==='invite')game.inviting=false;
     lin.move=null;
     if(lin.pose===7)posture(lin,0);
     if(lin.pose===6)lin.pose=3;
@@ -48,7 +49,9 @@ function linEvening(){
   }
   // Inspecting a photograph or changing the light needn't stop her mid-step.
   function focus(id){
-    if(['lin','cat','window','couch','quilt','coat','box','fridge','table'].includes(id))interrupt();
+    if(eveningEnabled()&&id==='lin'&&game.inviting)return;
+    if(['lin','cat','window','couch','quilt','coat','box','fridge','table'].includes(id)||
+       eveningEnabled()&&['record','sleeve'].includes(id))interrupt();
   }
   function join(place){
     interrupt();
@@ -100,6 +103,24 @@ function linEvening(){
   function cold(){
     if(!game.fridge)return false;
     const secs=now-game.opened;
+    if(eveningEnabled()){
+      if(!voice.hidden)return true;
+      if(secs>=4&&game.nag===0){
+        game.nag=1;face(lin,you);say(lin,roomText.fridgeReminder,1.85);
+      }else if(secs>=8&&game.nag===1){
+        game.nag=2;game.fridgeJoke=true;
+        face(lin,you);say(lin,roomText.coolCity,3.3);
+      }else if(game.nag===2){
+        if(joined('fridge')&&now-task.arrived>.22){
+          closeCold(true);memory.closed++;nextChore=now+3;cancel();
+        }else if(joined('detour'))go('fridge',483,233,2,{x:530},96);
+        else if(!['detour','fridge'].includes(task?.kind)){
+          if(lin.x<cat.x&&cat.x<470&&cat.y<286)go('detour',cat.x,Math.min(311,cat.y+46),0,you,96);
+          else go('fridge',483,233,2,{x:530},96);
+        }
+      }
+      return true;
+    }
     if(secs>=12){
       if(task?.kind!=='fridge')go('fridge',482,233,2,{x:530},96);
       else if(joined('fridge')&&now-task.arrived>.22){
@@ -125,11 +146,12 @@ function linEvening(){
   function play(t){
     if(!joined('toy'))return;
     face(lin,cat);
-    // Wait for a pause in the player's movements. Any new aim hands it back.
-    if(!t.offered&&t.caught>=2&&now-t.lastAim>1.45){
+    // A deliberate tap takes it back; pointer drift no longer interrupts Lin.
+    const missed=t.misses>=2;
+    if(!t.offered&&((missed&&now>=t.retryAt)||(t.caught>=2&&now-t.lastAim>1.45))){
       t.offered=true;t.take=now;
       lin.grin=now+1.1;
-      if(t.caught===2||voice.hidden)say(lin,memory.sharedToy?roomText.myTurn:roomText.borrowToy,1.6);
+      if(missed||t.caught===2||voice.hidden)say(lin,memory.sharedToy?roomText.myTurn:roomText.borrowToy,1.6);
       memory.sharedToy=true;
       roomTone.play('fabric');
     }
@@ -176,6 +198,9 @@ function linEvening(){
         say(lin,roomText.passQuilt,4);
         game.goal=1;face(lin,you);return;
       }
+      if(!game.bed&&game.goal===1&&nestEnabled()){
+        announce(roomText.nest.hint,5);game.goal=2;byCat();return;
+      }
       if(!game.bed&&game.goal===1){
         say(lin,roomText.getIt,3);
         go('quilt',303,230,2,{x:340});return;
@@ -183,6 +208,12 @@ function linEvening(){
       if(game.bed&&!game.name&&now>reminder){
         say(lin,roomText.unnamed);
         announce(roomText.nameHint,4);reminder=now+48;
+      }
+      if(eveningEnabled()&&game.sleeping&&!game.windowSeen&&!game.invited){
+        game.invited=true;game.inviting=true;
+        go('invite',you.x<299?335:283,230,2,you);
+        say(lin,roomText.view.invite,3);
+        return;
       }
       if(game.sleeping&&game.goal!==7){
         say(lin,roomText.savedSeat,5);
@@ -210,10 +241,31 @@ function linEvening(){
   function tick(){
     if(!canReact())return;
     if(cold())return;
-    if(task?.kind==='fridge')cancel();
+    if(task?.kind==='fridge'||task?.kind==='detour')cancel();
+    if(joined('invite')&&now-task.arrived>4&&voice.hidden&&!task.hinted){
+      announce(roomText.view.hint,4);task.hinted=true;
+    }
+    if(game.whisperDue&&now>=game.whisperDue&&!(game.recordCue>now)&&
+       !rest&&!lin.move&&!you.move&&!keys.size&&voice.hidden){
+      game.whisperDue=Infinity;
+      interrupt();posture(lin,0);orient(lin,0,-1);
+      nextChore=now+6;
+      later(.48,()=>{
+        if(!canReact()||lin.move||lin.heading!==0||!voice.hidden||rest){
+          game.whisperDue=now+1;return;
+        }
+        game.whisperDue=null;
+        say(lin,roomText.whisperName(game.name),2.2);
+        face(cat,lin);cat.grin=now+.7;
+      });
+      return;
+    }
     if(!rest&&!you.move&&!keys.size&&!you.pose&&you.y<=238&&you.x>=238&&you.x<=370&&you.heading===0){
       if(!nearSince)nearSince=now;
-      if(now-nearSince>1)join('window');
+      if(now-nearSince>1){
+        if(eveningEnabled()&&!game.windowSeen&&voice.hidden){apartmentView();return}
+        join('window');
+      }
     }else nearSince=0;
     if(atRest())return;
     if(joined('tea')&&now-task.arrived>.55&&!task.sipping){

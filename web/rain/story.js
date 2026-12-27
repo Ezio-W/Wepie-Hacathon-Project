@@ -45,3 +45,25 @@
     epilogue.append(paragraph);
   });
 })();
+
+function showEndingText(story){
+  const panel=document.getElementById('endingText');
+  const title=document.createElement('h2'),label=document.createElement('small');
+  label.textContent=story.label;title.append(label,story.title);
+  const paragraphs=story.description.map(text=>{
+    const p=document.createElement('p');p.textContent=text;return p;
+  });
+  panel.replaceChildren(title,...paragraphs);
+  panel.hidden=false;
+}
+
+// 幕间题字和通关后的章节共用同一份原文。
+const actText=[
+  ['第一幕','你今天好说话吗？'],
+  ['第二幕','她还给我留着灯呢。'],
+  ['第三幕','他到了没有？'],
+  ['第四幕','你在家，我干吗找椅子？'],
+  ['第五幕','再让我睡五分钟。'],
+  ['第六幕','我八点以前就走。'],
+  ['第七幕','明天早上吃什么？']
+];

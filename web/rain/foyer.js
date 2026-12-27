@@ -4,56 +4,84 @@
 function drawFoyerTowel(blue,x=blue?453:406,y=blue?163:165){
   c.drawImage(art.foyer,(blue?17:16)*64,0,35,57,round(x),round(y),35,57);
 }
+function foldedUmbrella(x,y,tilt,blue=false){
+  c.save();c.translate(round(x),round(y));c.rotate(tilt);
+  rect('#2a1b32',-2,-107,5,109);rect('#ffab78',0,-99,1,76);
+  rect('#26192f',-13,-110,14,5);rect('#26192f',-15,-108,5,12);
+  for(let i=0;i<76;i++){
+    const w=round(3+i*.12);
+    rect(blue?'#19304b':'#481934',-w,-7-i,w*2,1);rect(blue?'#235476':'#b02749',-w+2,-7-i,w,1);
+    rect(blue?'#68b3c0':'#ec4d58',-w+3,-7-i,2,1);
+  }
+  rect(blue?'#19304b':'#63213e',-9,-56,18,6);rect('#ed9970',-5,-55,4,3);
+  c.restore();
+}
 function foyer(gap,sign){
+  const fresh=session.arrival,mopX=218;
+  const pace=fresh&&relaxedPacing()?1.35:1;
   keys.clear();pointer=mouse=null;hide();
   chapter(homeText.foyer,doorClock);
   $('clock').querySelector('span').textContent=doorClock;
   game.knockGap=gap;game.readSign=sign;
-  roomTone.place('room');roomTone.play('door');
+  roomTone.place('room');if(!fresh)roomTone.play('door');
   $('roomTip').hidden=true;
   $('controls').textContent=homeText.controls;
   canvas.setAttribute('aria-label',$('controls').textContent);
-  const start=now;
-  let scene='',since=now,duration=0,next=null,choice=-1,dried=false,direction=1;
+  const started=now;
+  let crossAt=null,cleanAt=null,handAt=null;
+  let scene='',since=now,duration=0,next=null,choice=-1,dried=false;
   const age=()=>now-since;
   function set(name,seconds=Infinity,fn=null){
     hide();scene=name;since=now;duration=seconds;next=fn;
     pointer=null;
   }
-  function line(name,who,text,seconds,fn){
-    set(name,seconds+.18,fn);say(who,text,seconds);
-    setLineAdvance(fn);
+  function exchange(beat,turns,done){
+    let i=0;
+    function play(){
+      if(i===turns.length)return done();
+      const [role,text,seconds]=turns[i];
+      set(typeof beat==='function'?beat(i):beat,seconds+.18,play);
+      i++;
+      say(role,text,seconds);
+      setLineAdvance(play);
+    }
+    play();
   }
   function offer(){
     set('towels');choice=-1;
-    announce(homeText.offer,Infinity);
+    if(!fresh)announce(homeText.offer,Infinity);
   }
   function take(blue){
     roomTone.play('fabric');
     if(blue){
+      if(fresh&&game.blueTowel){set('shake',.65,offer);return}
+      handAt=now;
       game.blueTowel=true;
-      set('blue',.6,()=>line('dog',lin,homeText.dog,2.35,()=>
-        line('what',you,homeText.whatDog,2.4,()=>
-          line('downstairs',lin,homeText.downstairs,3.35,offer))));
+      const towel=i=>i===homeText.blueTalk.length-1?'downstairs':'dog';
+      set('blue',fresh?.92*pace:.6,()=>exchange(towel,homeText.blueTalk,offer));
     }else{
-      set('white',1,()=>{
+      handAt=now;
+      game.whiteTowel=true;
+      set('white',fresh?(pace===1?1.36:1.38*pace):1,()=>{
         dried=true;
-        line('wrap',lin,homeText.unlock,3.1,()=>
-          line('hurry',you,homeText.hurry,2.2,()=>{
-            set('question');
-            choose(lin,homeText.howLong,[
-              [homeText.notLong,()=>reply(false)],[homeText.long,()=>reply(true)]
-            ]);
-          }));
+        exchange(i=>i?'hurry':'wrap',homeText.whiteTalk,()=>{
+          set('question');
+          choose(lin,homeText.howLong,[
+            [homeText.notLong,()=>reply(false)],[homeText.long,()=>reply(true)]
+          ]);
+          // The question must already be readable when its two replies appear.
+          typewriter.finish(voice);
+        });
       });
     }
   }
   function reply(long){
     game.waitAnswer=long?homeText.long:homeText.notLong;
-    line('reply',lin,long?homeText.louder:homeText.relieved,long?4.6:3.6,()=>{
+    exchange('reply',long?homeText.louder:homeText.relieved,()=>{
       roomTone.play('walk');
-      set('turn',.95,()=>line('careful',lin,homeText.wet,3.8,()=>{
-        set('mop');announce(homeText.mop,Infinity);
+      crossAt=now;
+      set('turn',fresh?1.8:.95,()=>exchange('careful',homeText.wet,()=>{
+        set('mop');if(!fresh)announce(homeText.mop,Infinity);
       }));
     });
   }
@@ -62,24 +90,35 @@ function foyer(gap,sign){
     roomTone.play('fabric');set('wipe');
     announce(homeText.mop,Infinity);
   }
-  function sweep(dx){
-    direction=dx<0?-1:1;roomTone.play('fabric');
-    set('sweep',1.15,()=>line('today',lin,homeText.today,3,()=>{
-      roomTone.play('cat');set('cat',1.15,()=>enterRoom(gap,sign));
+  function sweep(){
+    roomTone.play('fabric');
+    cleanAt=now;
+    set('sweep',fresh?1.65*pace:1.15,()=>exchange('today',homeText.today,()=>{
+      if(!fresh){roomTone.play('cat');set('cat',1.15,()=>enterRoom(gap,sign));return}
+      roomTone.play('mew');
+      set('listen',1.4,()=>exchange('heard',homeText.heard,()=>{
+        set('stepIn',.78*pace,()=>{
+          enterRoom(gap,sign,true);
+          blendShot(.48);
+        });
+      }));
+      announce(homeText.faint,1.4);
     }));
   }
   const mopping=()=>scene==='mop'||scene==='wipe';
   function target(x,y,oldInput=false){
     if(scene==='towels'&&x>=395&&x<=503&&y>=143&&y<=240)return x<448?'white':'blue';
     if(oldInput&&scene==='wipe')return y>=250&&y<=378?'wipe':undefined;
-    if(mopping()&&x>=181&&x<=280&&y>=111&&y<=345)return 'sweep';
+    // Existing saves may still click the mop at its former spot by the cabinet.
+    const onMop=x>=181&&x<=280||session.restoring&&revisedHome()&&abs(x-558)<42;
+    if(mopping()&&onMop&&y>=111&&y<=345)return 'sweep';
   }
-  function tap(x,y,dx,oldInput){
+  function tap(x,y,_dx,oldInput){
     const item=target(x,y,oldInput);
     if(!item)return;
     if(scene==='towels')take(item==='blue');
     else if(oldInput&&scene==='mop')liftForReplay();
-    else sweep(dx);
+    else sweep();
   }
   function key(code,oldInput){
     if(talk()){answers.querySelector('button')?.focus();return}
@@ -92,17 +131,20 @@ function foyer(gap,sign){
     }
     if(scene==='towels')take(choice===1);
     else if(oldInput&&scene==='mop')liftForReplay();
-    else if(mopping())sweep(1);
+    else if(mopping())sweep();
   }
   function tick(){
     if(next&&age()>=duration)next();
+    if(fresh&&age()>=4&&hint.hidden&&(scene==='towels'||mopping())){
+      announce(mopping()?homeText.mop:homeText.offer,Infinity);
+    }
   }
 
   function girl(t){
-    const off=['careful','mop','wipe','sweep','today','cat'].includes(scene);
+    const off=crossAt!==null&&scene!=='turn';
     const going=scene==='turn';
-    const x=330+(off?37:going?round(37*age()/.95):0);
-    const y=312-(off?4:going?round(4*age()/.95):0);
+    const step=off?1:going?easeInOut(age()/duration):0;
+    const x=330+round(37*step),y=312-round(4*step);
     pool(x,y,40,7,'#291328bf');
     let frame;
     if(going)frame=Math.floor(age()*8)%8;
@@ -119,15 +161,32 @@ function foyer(gap,sign){
       }
     }
   }
+  function guest(t,cleanStep){
+    const enter=easeInOut((now-started-.18*pace)/(.62*pace));
+    const cross=crossAt===null?0:easeInOut((now-crossAt-.12)/1.6);
+    const leave=scene==='stepIn'?easeInOut(age()/duration):0;
+    const handAge=handAt===null?Infinity:(now-handAt)/pace;
+    const pass=easeInOut(handAge/.78)-easeInOut((handAge-1.05)/.76);
+    const x=round(578-52*enter-66*cross-86*leave-69*pass+cleanStep),y=316;
+    foldedUmbrella(602,311,.17);
+    pool(x,y,37,7,'#291328bf');
+    const walking=(enter>0&&enter<1)||(cross>0&&cross<1)||leave>0;
+    const frame=walking?Math.floor((now-started)*8/pace)%8:
+      pass>.15||scene==='sweep'?17:t%4<.17?10:8;
+    c.save();c.translate(x,y);
+    c.drawImage(art.friday,frame*64,64,64,64,-96,-186,192,192);
+    c.restore();
+  }
   function towels(){
     if(scene==='white'){
-      // The cloth goes to her outstretched hand, then up to her temple.
-      const f=clamp(age()/.48,0,1),lift=clamp((age()-.48)/.52,0,1);
+      const f=easeInOut(clamp(age()/duration*2,0,1));
+      const lift=easeInOut((age()/duration-.5)*2);
       drawFoyerTowel(false,406-49*f-66*lift,165+63*f-55*lift);
     }else if(!dried)drawFoyerTowel(false);
-    const f=scene==='blue'?age()/.6:['dog','what'].includes(scene)?1:
-      scene==='downstairs'?clamp(1-age()*1.7,0,1):0;
-    drawFoyerTowel(true,453-96*f,163+65*f-sin(f*Math.PI)*12);
+    const blue=scene==='blue'?easeInOut(age()/duration):scene==='dog'?1:
+      scene==='downstairs'?1-easeInOut(age()/.8):0;
+    drawFoyerTowel(true,453-96*blue,163+65*blue-sin(blue*Math.PI)*12);
+    if(scene==='blue'||scene==='white')stageCue(scene);
   }
   function mop(x,y,lean){
     pool(x,y,46,9,'#30152ecc');
@@ -149,9 +208,9 @@ function foyer(gap,sign){
   }
   function wet(t,progress){
     // Keep the wood visible between individual beads of water.
-    const edge=direction>0?267+progress*126:393-progress*126;
+    const edge=267+progress*126;
     for(const [x,y,w] of [[300,321,4],[315,329,8],[339,323,5],[354,331,3]]){
-      if((x-edge)*direction<0)continue;
+      if(x<edge)continue;
       rect('#51293980',x-w,y,2*w,3);
       rect('#97b5bf70',x-w+1,y-1,2*w-2,3);
       rect('#e8d8b4',x-w+1,y,Math.ceil(w*.7),1);
@@ -169,35 +228,32 @@ function foyer(gap,sign){
     cam.w=clamp(360*w/h,324,640);cam.h=cam.w*h/w;cam.y=180;
     cam.x=clamp(343,cam.w/2,640-cam.w/2);
     const t=decreased.matches?1:now;
-    const u=scene==='sweep'?clamp((age()-.22)/.63,0,1):['today','cat'].includes(scene)?1:0;
+    const phase=age()/duration;
+    const u=scene==='sweep'?clamp((phase-.2)/.57,0,1):cleanAt!==null?1:0;
     const progress=u*u*(3-2*u);
     c.drawImage(art.inside,0,0);
-    wet(t,progress);girl(t);towels();
+    wet(t,progress);girl(t);
+    const sweepReach=scene==='sweep'?easeInOut(phase/.2)*(1-easeInOut((phase-.79)/.21)):0;
+    const sweepTarget=mopX+124+61*progress;
+    const mopXNow=mopX+(sweepTarget-mopX)*sweepReach;
+    if(fresh)guest(t,(sweepTarget+42-460)*sweepReach);
+    towels();
     if(scene==='towels'){
       for(const [i,x] of [423,470].entries())if(choice===-1||choice===i)marker(x,149,t);
     }
     if(mopping())marker(237,146,t);
-    if(scene==='sweep'){
-      const take=easeInOut(age()/.22)-easeInOut((age()-.85)/.3);
-      const edge=direction>0?267+progress*126:393-progress*126;
-      const x=218+(edge-218)*take;
-      const y=317+9*take-10*sin(Math.PI*take);
-      // A fleeting reflection in the wiped boards, not another puddle.
-      if(!decreased.matches&&progress>0&&progress<1){
-        c.save();c.globalAlpha=.19*sin(progress*Math.PI);
-        c.drawImage(art.table,75,100,466,58,275,312,113,16);c.restore();
-      }
-      mop(x,y,19-(19+40*direction)*take);
-    }else mop(218,317,19);
-    if(now-start<.5)rect('rgba(255,230,179,'+(1-easeInOut((now-start)*2))+')',0,0,640,360);
+    if(scene==='sweep')stageCue('mop');
+    mop(mopXNow,317+12*sweepReach,(1-sweepReach)*19+(12-36*progress)*sweepReach);
     if(scene==='cat')rect('rgba(20,14,30,'+easeInOut(age()-.12)+')',0,0,640,360);
     present();
-    if(!voice.hidden)position(voice,speaker===you?273:scene==='careful'?367:330,128);
     const p=mouse&&!pointer?project(mouse.x,mouse.y):null;
     const item=p&&target(p.x,p.y);
     hover.hidden=!item;canvas.style.cursor=item?'pointer':'default';
     if(item){hover.textContent=homeText[item];position(hover,p.x,p.y-14)}
   }
-  line('ask',lin,homeText.shampoo,3.3,offer);
-  return {tap,tick,key,render,mopping};
+  if(fresh)set('enter',.94*pace,()=>exchange('ask',[['你',doorQuestion,2.25],...homeText.shampoo],offer));
+  else exchange('ask',homeText.shampoo,offer);
+  return {tap,tick,key,render,mopping,
+    get blocked(){return fresh&&(scene==='towels'||mopping())},
+    get speaking(){return fresh&&!talk()&&canSkipLine()}};
 }

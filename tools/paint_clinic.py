@@ -243,7 +243,8 @@ def meeting():
     shell(True)
     curtain(0,105,235);curtain(546,95,236)
     foliage(133,226);foliage(498,220)
-    # A clean patch behind her chair, so it can slide in the last conversation.
+    # Bare backgrounds for the two moving chairs. The floor stripes differ.
+    left=p.im.crop((191,174,275,269))
     bare=p.im.crop((302,174,385,269))
     seat(355,247)
     seat(244,247)
@@ -257,9 +258,52 @@ def meeting():
         oval('efa553',x,y,2,2)
     foliage(58,336,2);foliage(577,343,2)
     p.finish('meeting')
-    p.page(168,96)
+    p.page(168,192)
+    p.im.paste(left,(0,96))
     p.im.paste(bare,(0,0))
     seat(137,73)
+    # A rust-coloured wool coat over the chair, then across her knees.
+    # Keep the props on this atlas so the meeting needs no extra load.
+    def stitch(x,y,rows):
+        palette={'o':'482b3c','s':'713746','m':'a44c50','l':'ca685c',
+                 'h':'ec9972','b':'f6c58b','p':'f8bf92','f':'ffe0b3'}
+        for j,row in enumerate(rows):
+            for i,v in enumerate(row):
+                if v!='.':box(palette[v],x+2*i,y+2*j,2,2)
+    stitch(84,96,[
+        '.....oooooo.......',
+        '....ohllllhooo....',
+        '..oollosssollloo..',
+        '.ohhllhmsmhlmlmmo.',
+        '.olmlmlhshlmslhlo.',
+        'olmlmmlmhlmmssmllo',
+        'olmssmmlmlmmmsomlo',
+        'omssmlmlbsmmmsomlo',
+        'omsolmmlmsmmlsommo',
+        'omsolmmlmsmmlsommo',
+        'omsomlmlbsmmmsosmo',
+        'ossohlmlmslmmsosso',
+        'omsohlmlmslmmsolmo',
+        'oooohmmlbslmmsooo.',
+        '...olmlmmsmlmso...',
+        '...olmlmmsmlmso...',
+        '...omsmmssmlsso...',
+        '..olmlmmssmmlso...',
+        '..osssssossssso...',
+        '...ooooo.ooooo....'])
+    stitch(120,96,[
+        '....ff..........ff....',
+        '...pfpp..oolhho.ppp...',
+        '..ohhllhhmlmlmlhlhlo..',
+        '.olmmlmmslmmlsmlmmllo.',
+        '.omsssssmssmslommsmmo.',
+        '.osmlhllmmlsslosssmso.',
+        'olhmmmlhllmlsloommsooo',
+        'olmsssmmsmmsmsooosssso',
+        '.oooooooossslo...oooo.',
+        '.........olbmo........',
+        '.........osso.........',
+        '.........ooo..........'])
     p.im.save(p.OUT/'chair.png')
 
 
