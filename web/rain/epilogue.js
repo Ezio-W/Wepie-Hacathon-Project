@@ -71,6 +71,8 @@ function routeCardOnPaper(g){
 // messages in a single conversation. Neither post nor photo needs a reply.
 function epiloguePhone(yes,ep,done){
   const text=tomorrowText;
+  const shared=!yes&&session.frame>=session.sharedEveningFrame;
+  const showFeed=options=>options('feed',[['photo',fridayC.shared],['home',text.building]]);
   const reply=yes?endingE.replies[game.phoneReply]||endingE.replies.depends:fridayC.play;
   const ball=ctx=>{
     ctx.fillStyle='#19314a';ctx.fillRect(0,0,26,26);
@@ -90,15 +92,20 @@ function epiloguePhone(yes,ep,done){
       if(yes)photo(endingE.puppyAlt,136,85,ctx=>{ctx.translate(68,47);wetPuppy(ctx)});
       options('reply',[['send',reply]]);
     },
-    answer(phase,id,{send,options,page,photo,dismiss}){
+    answer(phase,id,{send,message,options,page,photo,dismiss}){
       if(phase==='reply'){
         ep.reply=reply;roomTone.play('click');
         send(reply,yes?[endingE.come]:[],1.12,()=>{
           if(yes){
             roomTone.play('message');
             options('close',[['close',text.putDown]]);
-          }else options('feed',[['photo',fridayC.shared],['home',text.building]]);
+          }else if(shared){
+            roomTone.play('message');message(fridayC.watch);
+            options('watch',[['fixed',fridayC.fixed]]);
+          }else showFeed(options);
         });
+      }else if(phase==='watch'&&id==='fixed'){
+        roomTone.play('click');message(fridayC.fixed,true);showFeed(options);
       }else if(id==='home')dismiss();
       else if(id==='photo'){
         ep.photo=true;roomTone.play('page');page(fridayC.post);
@@ -199,7 +206,7 @@ function afterSixYears(){
     location='door';blendShot(.57);roomTone.place('hall');label(text.door,'22:46');
     if(yes){
       set('meow',1,()=>{
-        roomTone.play('cat');one('林夏',endingE.quiet,ready,1.9);
+        roomTone.play('cat');one('薇π',endingE.quiet,ready,1.9);
       });
     }else set('arrive',.67,ready);
   }
@@ -310,21 +317,19 @@ function afterSixYears(){
   function drawInside(t){
     c.drawImage(art.inside,0,0);drawFoyerTowel(false);
     foldedUmbrella(236,312,-.09);
-    pool(you.x,you.y,32,7,'#22132a88');drawPerson(you,t);
-    // Two anchored poses, not a packet floating up past his face.
+    // Inside, show what he sees rather than the protagonist or his hands.
     const down=step(bag,.12,.42);
-    c.save();
-    if(down<1){c.globalAlpha=1-down;feedBag(you.x-12,you.y-42,.88)}
-    if(down>0){c.globalAlpha=down;rect('#5e302a',453,164,31,3);feedBag(468,128)}
-    c.restore();
+    if(down>0){
+      c.save();c.globalAlpha=down;
+      rect('#5e302a',453,164,31,3);feedBag(468,128);c.restore();
+    }
     if(s.beat==='down')stageCue('foodShelf');
     if(['crouch','approach','pause'].includes(s.beat)||pet!==null){
-      const u=step(pet,0,.48)-step(pet,.56,.58);
-      const x=cat.x-13*u,y=cat.y-3*u;
+      const x=cat.x,y=cat.y;
       pool(x,y,29,6,'#211829ab');
       c.save();c.translate(round(x),round(y));c.scale(1,.94);
-      drawAdult(0,0,-1,cat.move?Math.floor(cat.walk)%4:u>.2?5:4);c.restore();
-      if(s.beat==='nudge')stageCue('nudge');
+      drawAdult(0,0,-1,cat.move?Math.floor(cat.walk)%4:4);c.restore();
+      if(s.beat==='nudge')stageCue('catAtDoor');
       if(s.beat==='approach'&&cat.x>568)stageCue('waitForCat');
 
     }
@@ -333,7 +338,7 @@ function afterSixYears(){
     const t=decreased.matches?1:now;
     const frame=location==='street'?[Math.max(214,you.x+30),160,548,312]:
       location==='stairs'?[you.x+25,Math.max(152,you.y-52),435,228]:
-      location==='door'?[320,178,594,282]:[Math.min(486,you.x+47),239,392,261];
+      location==='door'?[320,178,594,282]:[489,239,392,261];
     visitCamera(dt,frame);
     if(location==='inside'&&cam.h<360){
       const near=step(pet,0,1.25);

@@ -56,7 +56,8 @@ function visitHome(preview='visit-entry'){
                 shoes=now;face(lin,you);posture(lin,6);
                 set('change',1.52,collect);
               };
-              if(guest)lines(text.slippers,change);else change();
+              if(guest)lines(session.frame>=session.sharedEveningFrame?text.newSlippers:text.slippers,change);
+              else change();
             },79);
           });
         },83);

@@ -17,13 +17,13 @@ const endingD = {
   form: '她也愿意。她想看看你们刚才填的那张表。',
   turn: '把纸转向她',
   show: '翻回正面',
-  turnHint: '点纸面，把表转向林夏。',
+  turnHint: '点纸面，把表转向薇π。',
   showHint: '点纸面，翻回来看看。',
   change: '……有哪一项你想改吗？',
   pen: '笔借我一下。',
   application: '生活习惯调整表',
-  givePen: '点纸边的铅笔，递给林夏',
-  controls: '点纸边的铅笔递给林夏，也可以按 E。',
+  givePen: '点纸边的铅笔，递给薇π',
+  controls: '点纸边的铅笔递给薇π，也可以按 E。',
   hint: '把铅笔递给她。',
   unchanged: '五项都没动？',
   lastLine: '我改了最底下那行。',
@@ -42,7 +42,7 @@ const endingD = {
   valid: '方案有效期：',
   permanent: '永久',
 
-  // 林夏读表时的回应，依次对应五段记忆
+  // 薇π读表时的回应，依次对应五段记忆
   responses: [
     {keptLine:'我还想听你替它叮呢。',changedLine:'下回我试试听完那五声。'},
     {keptLine:'你还记得我想让你抱一会儿。',changedLine:'下回在车上想哭，换我自己听歌了？'},

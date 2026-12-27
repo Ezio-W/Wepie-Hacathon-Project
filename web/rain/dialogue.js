@@ -7,7 +7,7 @@ function 对白(parts,...values){
   for(const row of source.trim().split('\n')){
     const text=row.trim();
     if(!text)continue;
-    const match=text.match(/^(我|你|林夏|许)(?:\s+(\d+(?:\.\d+)?)(?:\+(\d+(?:\.\d+)?))?)?\s*[：:]\s*(.*)$/);
+    const match=text.match(/^(我|你|薇π|许)(?:\s+(\d+(?:\.\d+)?)(?:\+(\d+(?:\.\d+)?))?)?\s*[：:]\s*(.*)$/);
     if(match){
       const [,role,seconds,pause,words]=match;
       const line=[role,words,Number(seconds)];
@@ -17,7 +17,7 @@ function 对白(parts,...values){
       lines.push(line);
     }
     else if(lines.length)lines.at(-1)[1]+='\n'+text;
-    else throw Error('对白开头需要「我：」「你：」「林夏：」或「许：」：'+text);
+    else throw Error('对白开头需要「我：」「你：」「薇π：」或「许：」：'+text);
   }
   for(const line of lines){
     if(!line[2])line[2]=Math.max(2.1,1.5+Array.from(line[1].replace(/\s/g,'')).length*.15);

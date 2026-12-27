@@ -634,7 +634,7 @@ function finish(dinner){
   }
   const lead=dinner==='沙县小吃'?[roomText.dumplings,roomText.share]:
     dinner==='包子'?[roomText.brokenBun]:[roomText.callMe,roomText.fiveMore];
-  const turns=[...lead.map(text=>['林夏',text,3.1]),...roomText.breakfastTalk[dinner]];
+  const turns=[...lead.map(text=>['薇π',text,3.1]),...roomText.breakfastTalk[dinner]];
   function next(){
     const [who,text,seconds]=turns.shift();
     say(who,text,seconds);

@@ -34,23 +34,23 @@ function lastQuestion(preview='hall'){
     lace=now;roomTone.play('fabric');
     set('undo',.89,()=>lines(v.guest?text.askAgain:text.lastWeek,()=>{
       knot=now;roomTone.play('fabric');
-      set('knot',1.26,()=>one('林夏',text.fear,()=>{
-        set('silence',1.85,()=>one('林夏',text.years,remember));
+      set('knot',1.26,()=>one('薇π',text.fear,()=>{
+        set('silence',1.85,()=>one('薇π',text.years,remember));
       }));
     }));
   }
   function remember(){
     turn=now;const earlier=text[game.firstAnswer==='notGood'?'notGood':'fine'];
-    set('look',.69,()=>lines([...(v.cilantro?[['林夏',text.herb,2.7]]:[]),...text.different,...earlier],shoes));
+    set('look',.69,()=>lines([...(v.cilantro?[['薇π',text.herb,2.7]]:[]),...text.different,...earlier],shoes));
   }
   function shoes(){
     second=now;roomTone.play('fabric');
     if(v.guest){
       const nest=game.bed==='围巾'?text.scarf:text.blanket;
-      set('second',1.22,()=>lines([...text.paper,['林夏',nest,3.4]],()=>{
+      set('second',1.22,()=>lines([...text.paper,['薇π',nest,3.4]],()=>{
         set('paperPause',1.2,()=>lines(text.invite,()=>{
           up=now;posture(lin,0);roomTone.play('fabric');
-          set('rise',.85,()=>one('林夏',text.like,()=>set('hold',1.45,question),3.1));
+          set('rise',.85,()=>one('薇π',text.like,()=>set('hold',1.45,question),3.1));
         }));
       }));
       return;
@@ -58,7 +58,7 @@ function lastQuestion(preview='hall'){
     set('second',1.22,()=>lines(text.plan,()=>{
       set('clock',2.4,()=>lines(text.tomorrow,()=>{
         up=now;posture(lin,0);roomTone.play('fabric');
-        set('rise',.85,()=>one('林夏',text.together,()=>set('hold',1.45,question),3.1));
+        set('rise',.85,()=>one('薇π',text.together,()=>set('hold',1.45,question),3.1));
       }));
     }));
   }
@@ -78,7 +78,7 @@ function lastQuestion(preview='hall'){
         set('still',1.68,()=>{lin.pose=0;lines(endingE.when,open)});
       }));
     }else{
-      one('你',text.no,()=>set('wait',1.78,()=>one('林夏',fridayC.ok,()=>{
+      one('你',text.no,()=>set('wait',1.78,()=>one('薇π',fridayC.ok,()=>{
         roomTone.play('fabric');
         set('strap',1.24,()=>lines(fridayC.sorry,()=>{
           walk(lin,264,302,()=>{
@@ -101,7 +101,7 @@ function lastQuestion(preview='hall'){
         face(lin,you);
         const yes=v.finalAnswer==='E';
         if(!v.pairPhoto){
-          lines([...(yes?endingE.still.slice(0,2):[]),['林夏',text.catOnly,3.3]],leave);
+          lines([...(yes?endingE.still.slice(0,2):[]),['薇π',text.catOnly,3.3]],leave);
         }else lines(yes?endingE.still:fridayC.photos,leave);
       },62);
     });

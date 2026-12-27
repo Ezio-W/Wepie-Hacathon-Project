@@ -16,7 +16,7 @@ function recordDialogueHold(){
 function tapeCaption(state,{who='',previous=''}={}){
   const panel=$('memoryCaption'),label=$('tapeSpeaker');
   panel.dataset.tape=state;
-  panel.dataset.speaker=who==='林夏'?'lin':who?'player':'neutral';
+  panel.dataset.speaker=who==='薇π'?'lin':who?'player':'neutral';
   label.textContent=who||memoryText.tapeTitle;
   $('tapeStatus').textContent=state==='preview'&&$('records').hasAttribute('data-shared')
     ?tableText.preview:memoryText.tapeStatus[state];
@@ -245,8 +245,8 @@ function playRecollection(index,paint,action,finish){
       $('tapeSpeaker').dataset.who=who;
       caption.textContent=text;tapeCaption('waiting',{who});waitingInput();
     }else if(state.step===2){
-      $('tapeSpeaker').dataset.who='林夏';caption.textContent=story.after.at(-1)[1];
-      tapeCaption('playing',{who:'林夏'});
+      $('tapeSpeaker').dataset.who='薇π';caption.textContent=story.after.at(-1)[1];
+      tapeCaption('playing',{who:'薇π'});
     }else{
       const time=remaining;
       cue();remaining=time;

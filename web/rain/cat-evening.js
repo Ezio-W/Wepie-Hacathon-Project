@@ -132,7 +132,7 @@ function catEvening(preview='lap'){
     phoneBack=now;roomTone.play('fabric');
     set('returnPhone',.83,()=>{
       phone=null;you.pose=0;
-      lines(text.evenings,()=>set('pause',1.36,()=>lines([['林夏',text.showMe,2.4]],pickup)));
+      lines(text.evenings,()=>set('pause',1.36,()=>lines([['薇π',text.showMe,2.4]],pickup)));
     });
   }
   function pickup(){
@@ -154,9 +154,15 @@ function catEvening(preview='lap'){
   }
   function replayGear(){
     v.rewound=true;roomTone.play('click');
+    const shared=v.guest&&session.frame>=session.sharedEveningFrame;
+    const lower=()=>{filmFade=now;set('lower',.59,()=>{film=null;leaveLap()})};
     set('backwards',.83,()=>{
       set('again',2.65,()=>lines(text.reversed,()=>{
-        filmFade=now;set('lower',.59,()=>{film=null;leaveLap()});
+        if(!shared){lower();return}
+        filmFade=now;
+        set('findRadio',1.3,()=>{
+          film=null;lines(text.anotherVideo,lower);
+        });
       }));
     });
   }
@@ -291,7 +297,7 @@ function catEvening(preview='lap'){
         if(v.guest){set('read',.58,()=>lines(text.flat,reread));return}
         set('read',.58,()=>lines(text.stay,()=>{
           set('look',.84,()=>{
-            const aside=v.cilantro?[['林夏',text.herb,2.8]]:[];
+            const aside=v.cilantro?[['薇π',text.herb,2.8]]:[];
             lines([...text.look,...aside],reread);
           });
         }));
@@ -349,11 +355,12 @@ function catEvening(preview='lap'){
     }else if(n>v.route){
       if(n<97){v.route=n;return}
       writing=now;roomTone.play('pencil');
+      const shared=v.guest&&session.frame>=session.sharedEveningFrame;
       set('ink',.35+1.12*(1-v.route/100),()=>{
         v.route=100;mapView='done';
         lines(text.directions.slice(0,3),()=>{
           paperFade=now;set('widen',.6,()=>lines(text.directions.slice(3),()=>{
-            set('watchHim',1.87,()=>{face(you,lin);lines(text.quiet,pocket)});
+            set('watchHim',1.87,()=>{face(you,lin);lines(shared?text.bread:text.quiet,pocket)});
           }));
         });
       });
@@ -370,7 +377,7 @@ function catEvening(preview='lap'){
   function pocket(){
     fold=now;roomTone.play('page');arm(lin,1.2);
     set('pocket',1.28,()=>{
-      lin.pose=0;v.pocketed=true;lines([['林夏',text.early,2.86]],finish);
+      lin.pose=0;v.pocketed=true;lines([['薇π',text.early,2.86]],finish);
     });
   }
   function finish(){
@@ -440,6 +447,7 @@ function catEvening(preview='lap'){
       }else drawPerson(a,t);
     }
     if(phone!==null)handset();
+    if(beat==='findRadio')stageCue('findRadio');
     drawPet(t);visitTable(1,1,!v.guest&&bowl!==null);
     dinner();
     if(beat==='toTable'){

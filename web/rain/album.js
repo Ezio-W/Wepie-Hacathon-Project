@@ -131,7 +131,7 @@ function fridayAlbum(preview='album'){
     walk(you,420,266,()=>face(you,lin),72);
     walk(lin,527,261,()=>{
       face(lin,you);face(you,lin);
-      one('林夏',text.packed,()=>ask('dinner',[
+      one('薇π',text.packed,()=>ask('dinner',[
         [text.seeOff,()=>lines(text.leave,()=>depart(false))],
         [text.dine,()=>lines(text.stay,dinner)]
       ]));
@@ -201,7 +201,7 @@ function fridayAlbum(preview='album'){
     set('close',.86,()=>{
       you.x=300;
       view='camera';
-      set('try',2.27,()=>one('林夏',text.longer,()=>{
+      set('try',2.27,()=>one('薇π',text.longer,()=>{
         view='';wait('pass',text.pass,take,(x,y)=>abs(x-319)<49&&abs(y-185)<58);
       }));
     });

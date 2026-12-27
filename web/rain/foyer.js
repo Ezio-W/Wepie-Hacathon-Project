@@ -27,8 +27,7 @@ function foyer(gap,sign){
   $('roomTip').hidden=true;
   $('controls').textContent=homeText.controls;
   canvas.setAttribute('aria-label',$('controls').textContent);
-  const started=now;
-  let crossAt=null,cleanAt=null,handAt=null;
+  let crossAt=null,cleanAt=null;
   let scene='',since=now,duration=0,next=null,choice=-1,dried=false;
   const age=()=>now-since;
   function set(name,seconds=Infinity,fn=null){
@@ -55,12 +54,10 @@ function foyer(gap,sign){
     roomTone.play('fabric');
     if(blue){
       if(fresh&&game.blueTowel){set('shake',.65,offer);return}
-      handAt=now;
       game.blueTowel=true;
       const towel=i=>i===homeText.blueTalk.length-1?'downstairs':'dog';
       set('blue',fresh?.92*pace:.6,()=>exchange(towel,homeText.blueTalk,offer));
     }else{
-      handAt=now;
       game.whiteTowel=true;
       set('white',fresh?(pace===1?1.36:1.38*pace):1,()=>{
         dried=true;
@@ -161,22 +158,6 @@ function foyer(gap,sign){
       }
     }
   }
-  function guest(t,cleanStep){
-    const enter=easeInOut((now-started-.18*pace)/(.62*pace));
-    const cross=crossAt===null?0:easeInOut((now-crossAt-.12)/1.6);
-    const leave=scene==='stepIn'?easeInOut(age()/duration):0;
-    const handAge=handAt===null?Infinity:(now-handAt)/pace;
-    const pass=easeInOut(handAge/.78)-easeInOut((handAge-1.05)/.76);
-    const x=round(578-52*enter-66*cross-86*leave-69*pass+cleanStep),y=316;
-    foldedUmbrella(602,311,.17);
-    pool(x,y,37,7,'#291328bf');
-    const walking=(enter>0&&enter<1)||(cross>0&&cross<1)||leave>0;
-    const frame=walking?Math.floor((now-started)*8/pace)%8:
-      pass>.15||scene==='sweep'?17:t%4<.17?10:8;
-    c.save();c.translate(x,y);
-    c.drawImage(art.friday,frame*64,64,64,64,-96,-186,192,192);
-    c.restore();
-  }
   function towels(){
     if(scene==='white'){
       const f=easeInOut(clamp(age()/duration*2,0,1));
@@ -236,7 +217,7 @@ function foyer(gap,sign){
     const sweepReach=scene==='sweep'?easeInOut(phase/.2)*(1-easeInOut((phase-.79)/.21)):0;
     const sweepTarget=mopX+124+61*progress;
     const mopXNow=mopX+(sweepTarget-mopX)*sweepReach;
-    if(fresh)guest(t,(sweepTarget+42-460)*sweepReach);
+    if(fresh)foldedUmbrella(602,311,.17);
     towels();
     if(scene==='towels'){
       for(const [i,x] of [423,470].entries())if(choice===-1||choice===i)marker(x,149,t);

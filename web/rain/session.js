@@ -85,6 +85,7 @@ function snapshot(){
     microwaveRecallFrame:session.microwaveRecallFrame,
     crossingFrame:session.crossingFrame,visitHomeFrame:session.visitHomeFrame,fridayFrame:session.fridayFrame,
     guestFrame:session.guestFrame,
+    sharedEveningFrame:session.sharedEveningFrame,
     albumFrame:session.albumFrame,archiveFrame:session.archiveFrame,archiveThrough:session.archiveThrough,cardsFrom:session.cardsFrom,
     drinkFrame:session.drinkFrame,photoFrame:session.photoFrame,homeFrame:session.homeFrame,keyActions:session.keyActions,place:locationName(),date:Date.now(),
     heroName:session.heroName,
@@ -259,6 +260,7 @@ function beginSession(data=null,debugScene=null,recap=null,heroName=''){
   session.fridayFrame=data?.fridayFrame??(data?data.frame+1:0);
   // A visit already in progress keeps its choice indices and the old phone clock.
   session.guestFrame=data?.guestFrame??(data?data.frame+1:0);
+  session.sharedEveningFrame=data?.sharedEveningFrame??(data?data.frame+1:0);
   session.albumFrame=data?.albumFrame??(data?data.frame+1:0);
   session.archiveFrame=data?.archiveFrame??(data?data.frame+1:0);
   session.archiveThrough=data?.archiveThrough??data?.frame??-1;

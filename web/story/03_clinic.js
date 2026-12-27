@@ -4,11 +4,11 @@
 const clinicText = {
   // 到访
   welcome: '早上好。我是今天值班的医生，许。',
-  alreadyHere: '林夏已经到了。',
+  alreadyHere: '薇π已经到了。',
   howLong: '她到了多久了？',
   early: '八点十几分就来了。',
   alsoWaited: '……那她也等了四十分钟。',
-  memory: '林夏已经到了。\n见面前，先看一下桌上那张会面单吧。',
+  memory: '薇π已经到了。\n见面前，先看一下桌上那张会面单吧。',
 
   // 观察室
   desk: '桌上的档案',
@@ -88,11 +88,11 @@ const clinicText = {
   noodles: '那晚她说，拌面就尝一口我的。\n……她哪次只吃一口了。',
   dumplings: '那晚她说，第二天要吃一碗扁肉。\n不放香菜。',
   sixYears: '昨天刚好六年。',
-  anniversary: '林夏去世以后，您来这儿看过好几次\n那个下雨的星期五。',
+  anniversary: '薇π去世以后，您来这儿看过好几次\n那个下雨的星期五。',
   firstVisit: '以前看到关灯，我就该走了。\n今天呢？',
-  waiting: '今天，林夏想见您。',
+  waiting: '今天，薇π想见您。',
   video: '我以为你们说的见面，\n还是隔着屏幕看一段录像。',
-  nextDoor: '以前您看的是录像。\n今天林夏在隔壁等您。',
+  nextDoor: '以前您看的是录像。\n今天薇π在隔壁等您。',
   consent: '她的记忆，是按她生前授权\n留下的记录恢复的。',
   sixApart: '……这六年，她知道发生了什么吗？',
   knowsAlready: '知道。她看过自己的档案。她说想见您。',
@@ -137,14 +137,14 @@ const clinicText = {
   okay: '好。',
 
   // 会面室
-  meetHint: '会面室。点林夏或按 E，在她对面坐下。',
+  meetHint: '会面室。点薇π或按 E，在她对面坐下。',
   greeting: '你回来啦。',
-  sitHint: '点空椅子或林夏，在她对面坐下。',
+  sitHint: '点空椅子或薇π，在她对面坐下。',
 
   // 兼容旧存档的简短说明
   oldVisits: '这六年，您来这儿看过几次这段记忆。',
   oldChange: '不过，今年有点不一样。',
-  oldRebuild: '林夏的记忆，是照她生前授权\n留下的记录恢复的。',
+  oldRebuild: '薇π的记忆，是照她生前授权\n留下的记录恢复的。',
   oldMeet: '……我能见到她了？',
   oldDoor: '嗯。她就在隔壁。',
   oldQuestion: '刚才还问我，您到了没有。',
@@ -159,13 +159,13 @@ const clinicText = {
   replay: '记忆日期',
   rain: '2092.06.20\n星期五，雨',
   partner: '生前档案',
-  lin: '0192　林夏',
+  lin: '0192　薇π',
   died: '去世日期',
   deathDate: '2092.11.07',
   treatmentLabel: '生前授权',
   rebuild: '记忆保存、人格重建',
   next: '会面人',
-  firstMeeting: '林夏（本人已确认）',
+  firstMeeting: '薇π（本人已确认）',
   visitor: '到访者',
   confirmed: '会面意愿',
   yes: '本人已确认',

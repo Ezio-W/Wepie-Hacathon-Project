@@ -47,7 +47,7 @@ const debugScenes=new Map([
   ['compare','05 · 核对记录'],
   ['statement','05 · 个人记录'],
   ['departure','05 · 散场'],
-  ['invitation','05 · 林夏的消息'],
+  ['invitation','05 · 薇π的消息'],
   ['crossing','06 · 周五过马路 · 蓝袋鱼干'],
   ['umbrellas','06 · 两把伞 · 包子'],
   ['takeout','06 · 沙县小吃 · 赖床'],

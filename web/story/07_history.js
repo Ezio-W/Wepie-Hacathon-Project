@@ -3,10 +3,10 @@
 // 仅用于还原已记录的旧版 C 附件操作。
 const archiveText={
   pass:'会面凭证　／　0471',meeting:'2098.11.08　会面已结束',
-  attachment:'共享附件　0192　／　2092.09.03',author:'林夏',permission:'生前授权，仅限 0471',
+  attachment:'共享附件　0192　／　2092.09.03',author:'薇π',permission:'生前授权，仅限 0471',
   open:'查阅',later:'先不看',again:'会面记录',read:'已读',
   confirm:'请问，您是零一九二本人吗？',opposite:'对面的人',
-  preview:'应急重建预演　／　只读',reader:'0192　林夏',subject:'预演对象',
+  preview:'应急重建预演　／　只读',reader:'0192　薇π',subject:'预演对象',
   status:'急救中，正在等候后续消息',clip:'门前的等待',
   rewind:'倒回原始记录',skip:'点按越过等待',call:'急救中心',
   herNote:'他醒了。我去给他拿件外套。',compare:'查看两份记录',close:'合上'
@@ -20,10 +20,10 @@ const historyText = {
   institute: 'Sigmund研究所',
   patient: '档案号',
   subject: '会面人',
-  lin: '林夏',
+  lin: '薇π',
   result: '会面状态',
   closed: '已结束',
-  related: '林夏共享的旧档',
+  related: '薇π共享的旧档',
   unread: '0192 · 未读',
   restart: '重新开始',
   clock: '历史回放　2092.09.03',
@@ -36,8 +36,8 @@ const historyText = {
 
   // 她的旧档
   doctorAudio: '许 · 录音',
-  confirm: '请问，您是林夏本人吗？',
-  linAudio: '林夏 · 录音',
+  confirm: '请问，您是薇π本人吗？',
+  linAudio: '薇π · 录音',
   emergency: '是。刚才急救那边打过电话来没有？',
   noNews: '还没有。有消息我会马上接进来。',
   back: '我回来了。',
@@ -48,8 +48,8 @@ const historyText = {
   status: '状态',
   waitingNews: '急救中，等候消息',
   clip: '片段',
-  changes: '查看林夏的批注',
-  file: '林夏的批注',
+  changes: '查看薇π的批注',
+  file: '薇π的批注',
   date: '2092.09.03　只读',
 
   // 她留下的批注
@@ -70,7 +70,7 @@ const historyText = {
   waiting: '开门前的等待',
   recovered: '原始记录',
   attachment: '附件：操作回放。',
-  folded: '急救等候区　／　林夏的手记',
+  folded: '急救等候区　／　薇π的手记',
   play: '操作回放 ›',
   done: '已看完附件',
   count: '三条批注　·　一份附件',
@@ -91,7 +91,7 @@ const historyText = {
   // 门里
   slider: '把滑块推回原始记录。也可以点「原始记录」或按 Home。',
   inside: '门内',
-  memory: '历史回放　／　林夏的记忆',
+  memory: '历史回放　／　薇π的记忆',
   doorControls: '点门板，或按 E、空格、回车互动。',
   shampoo: '我那天在洗头。好像听见他敲门了，又不敢肯定。',
   foam: '跑出来的时候，一头的泡沫。',

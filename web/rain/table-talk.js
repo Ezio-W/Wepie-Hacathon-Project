@@ -52,7 +52,7 @@ function tableTalk({change,play,beside}){
       if(key==='remember'){
         play([sayAsYou(key),...text.pause],()=>confirm([]));return;
       }
-      const reasons=likes.map(i=>['林夏',text.favorites[i],1.65+text.favorites[i].length*.14]);
+      const reasons=likes.map(i=>['薇π',text.favorites[i],1.65+text.favorites[i].length*.14]);
       play([sayAsYou(key),...reasons],()=>choose(lin,text.think,[
         [text.miss,()=>respond('miss')],[text.happy,()=>respond('happy')]
       ]));
@@ -75,7 +75,7 @@ function tableTalk({change,play,beside}){
       later(3.48,()=>{
         sit();
         if(kept.length===5){
-          const talkAgain=()=>play([sayAsYou('again'),['林夏',text.rethink,2.7]],ask);
+          const talkAgain=()=>play([sayAsYou('again'),['薇π',text.rethink,2.7]],ask);
           choose(lin,text.together,[
             [text.agree,()=>confirmEnding('A',()=>play([sayAsYou('agree')],accept),talkAgain)],
             [text.again,talkAgain]
@@ -100,7 +100,7 @@ function tableTalk({change,play,beside}){
         });
       });
     }
-    if(game.reunionStarted)play([['林夏',text.revisit,2.7]],ask);
+    if(game.reunionStarted)play([['薇π',text.revisit,2.7]],ask);
     else ask();
   }
   return {reflect,discuss};

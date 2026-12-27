@@ -51,7 +51,7 @@ function saturdayFarewell({play,photo,drawVisitor}){
       face(lin,you);
       play(text.askCat(game.name),()=>{
         door=now;roomTone.play('slide');
-        later(.64,()=>play([['林夏',text.form,3.4]],()=>{
+        later(.64,()=>play([['薇π',text.form,3.4]],()=>{
           walk(lin,-18,296,()=>{
             roomTone.play('slide');alone=leaveMeeting({photo,drawVisitor});
           },74);
@@ -297,10 +297,13 @@ function startInvitation(){
       c.drawImage(art.autumn,8*64,64,64,64,420,81,112,112);
       c.restore();
       pool(you.x,you.y,32,6,'#35293866');drawPerson(you,t);
-      if(phone.active||closed!==null&&age<.4){
-        const y=you.y-59+round(23*easeInOut(age/.4));
+      const reread=closed!==null&&age>=.4&&age<1.6&&
+        session.frame-Math.round(age/stepSeconds)>=session.sharedEveningFrame;
+      if(phone.active||closed!==null&&age<.4||reread){
+        const y=you.y-59+(reread?round(12*(1-easeInOut((age-.4)/.24))):round(23*easeInOut(age/.4)));
         rect('#1c2335',you.x-25,y,11,17);rect('#bbddea',you.x-23,y+2,7,12);
       }
+      if(reread)stageCue('rereadChat');
       fallingRain(c,t,0,0,640,360,{count:111,wind:-.08,light:.85});
       pavementRain(c,t,278,{count:25});
     }else if(game.visit.atDoor){
